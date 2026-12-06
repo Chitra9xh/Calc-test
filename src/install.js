@@ -7,16 +7,22 @@ if (bundledApp) {
   document.querySelector('#history-export').hidden = true;
   document.querySelector('.hw-caption').hidden = true;
   const panel = document.querySelector('#hardware-view');
+  const shell = panel.querySelector('.hardware-shell');
   panel.style.marginInline = 'auto';
+  shell.style.transformOrigin = 'top center';
   let frame;
   const fit = () => {
-    panel.style.zoom = ''; panel.style.width = '';
+    shell.style.transform = ''; panel.style.height = ''; panel.style.overflow = '';
     if (panel.hidden) return;
-    const box = panel.getBoundingClientRect();
-    const scale = Math.min(1,(innerHeight - document.querySelector('.site-header').offsetHeight - 8) / box.height);
+    const height = shell.offsetHeight;
+    const padding = panel.offsetHeight - height;
+    const scale = Math.min(1,(innerHeight - document.querySelector('.site-header').offsetHeight - padding - 8) / height);
     const smallestKey = Math.min(...Array.from(panel.querySelectorAll('button'),key => Math.min(key.offsetWidth,key.offsetHeight)));
     // Ponytail: 24px target floor; shorter windows scroll until a compact keypad is needed.
-    if (scale < 1 && scale * smallestKey >= 24) { panel.style.width = box.width + 'px'; panel.style.zoom = String(scale); }
+    if (scale < 1 && scale * smallestKey >= 24) {
+      shell.style.transform = 'scale(' + scale + ')';
+      panel.style.height = height * scale + padding + 'px'; panel.style.overflow = 'clip';
+    }
   };
   const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
   new ResizeObserver(schedule).observe(panel);

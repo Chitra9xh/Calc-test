@@ -38,7 +38,6 @@ try {
     assert.ok(point.inside, 'Key must be inside the visible viewport: ' + name);
     assert.ok(point.size >= 23.9, 'Fitting must preserve the 24px touch target.');
     assert.equal(point.hit, name, 'The rendered key center must receive the touch.');
-    // CSS zoom can invalidate WebView CDP element quads; dispatch real touch input at the verified DOM point.
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point.x, y: point.y }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } };
@@ -47,12 +46,9 @@ try {
     const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
     return top >= 0 && bottom <= innerHeight + 1;
   });
-  console.log('Android layout', JSON.stringify(await page.evaluate(() => ({ width: innerWidth, height: innerHeight, zoom: document.querySelector('#hardware-view').style.zoom, key: document.querySelector('[data-hw-key="5"]').getBoundingClientRect().toJSON() }))));
+  console.log('Android layout', JSON.stringify(await page.evaluate(() => ({ width: innerWidth, height: innerHeight, userAgent: navigator.userAgent, transform: document.querySelector('.hardware-shell').style.transform, key: document.querySelector('[data-hw-key="5"]').getBoundingClientRect().toJSON() }))));
   await device.screenshot({ path: fileURLToPath(new URL('android-initial.png', output)) });
   await page.waitForFunction(faceFits);
-  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
-  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-hw-key="5"]' });
-  console.log('WebView key quads', JSON.stringify(await cdp.send('DOM.getContentQuads', { nodeId })));
   await keys('5', 'shift', 'div', '2', 'equals'); assert.equal(await result(), '10');
   await keys('ac', '5', 'shift', 'mul', '2', 'equals'); assert.equal(await result(), '20');
   await keys('ac', '7', 'mul', '8', 'equals'); assert.equal(await result(), '56');
