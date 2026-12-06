@@ -3,7 +3,31 @@ const dialog = document.querySelector('#install-dialog');
 const install = document.querySelector('#install-confirm');
 const status = document.querySelector('#offline-status');
 const bundledApp = location.origin === 'https://appassets.androidplatform.net';
-if (bundledApp) document.querySelector('#history-export').hidden = true;
+if (bundledApp) {
+  document.querySelector('#history-export').hidden = true;
+  document.querySelector('.hw-caption').hidden = true;
+  const panel = document.querySelector('#hardware-view');
+  const shell = panel.querySelector('.hardware-shell');
+  panel.style.marginInline = 'auto';
+  shell.style.transformOrigin = 'top center';
+  let frame;
+  const fit = () => {
+    shell.style.transform = ''; panel.style.height = ''; panel.style.overflow = '';
+    if (panel.hidden) return;
+    const height = shell.offsetHeight;
+    const padding = panel.offsetHeight - height;
+    const scale = Math.min(1,(innerHeight - document.querySelector('.site-header').offsetHeight - padding - 8) / height);
+    const smallestKey = Math.min(...Array.from(panel.querySelectorAll('button'),key => Math.min(key.offsetWidth,key.offsetHeight)));
+    // Ponytail: 24px target floor; shorter windows scroll until a compact keypad is needed.
+    if (scale < 1 && scale * smallestKey >= 24) {
+      shell.style.transform = 'scale(' + scale + ')';
+      panel.style.height = height * scale + padding + 'px'; panel.style.overflow = 'clip';
+    }
+  };
+  const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
+  new ResizeObserver(schedule).observe(panel);
+  window.addEventListener('resize',schedule);
+}
 let prompt;
 const standalone = matchMedia('(display-mode: standalone)');
 const sync = () => { open.hidden = bundledApp || standalone.matches || navigator.standalone === true; };

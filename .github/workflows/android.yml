@@ -1,0 +1,81 @@
+name: Android APK checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ANDROID_USER_HOME: ${{ github.workspace }}/test-results/android-state
+      ANDROID_EMULATOR_HOME: ${{ github.workspace }}/test-results/android-state
+      ANDROID_AVD_HOME: ${{ github.workspace }}/test-results/android-state/avd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Build shared website
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Install pinned Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'system-images;android-35;google_apis;x86_64'
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Build unsigned release and isolated test APK
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          node scripts/build-android.mjs
+          node scripts/build-android.mjs --debug
+      - name: Start Android emulator
+        run: |
+          sudo chmod a+rw /dev/kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name calc100ms --path "$ANDROID_AVD_HOME/calc100ms.avd" --package 'system-images;android-35;google_apis;x86_64' --device pixel_2
+          "$ANDROID_HOME/emulator/emulator" -avd calc100ms -no-window -no-audio -no-boot-anim -no-snapshot -gpu software >test-results/android/emulator.log 2>&1 &
+          timeout 120 adb wait-for-device
+          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 2; done'
+          adb shell input keyevent 82
+      - name: Check real Android WebView offline
+        timeout-minutes: 5
+        env:
+          DEBUG: pw:android,pw:api
+        run: node tests/android.mjs
+      - name: Save unsigned release for private signing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-unsigned-release
+          path: |
+            test-results/android/release/100MS-unsigned.apk
+            test-results/android/release/apksigner.jar
+            dist/deployment.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save Android screenshots and diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-check-screenshots
+          path: |
+            test-results/android/*.png
+            test-results/android/emulator.log
+          if-no-files-found: warn
+          retention-days: 7
