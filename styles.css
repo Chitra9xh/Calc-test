@@ -367,6 +367,38 @@ dialog::backdrop { background: #15201888; backdrop-filter: blur(3px); }
   .key { min-height: 42px; }
   .keyboard-hint > span:first-of-type { display: none; }
 }
+/* The new controls reuse native forms and the existing calculator palette. */
+.workspace-settings, .memory-controls, .data-editor, .probability-controls { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; background: var(--card); }
+.workspace-settings summary, .memory-controls summary, .data-editor summary, .probability-controls summary { cursor: pointer; font-size: 12px; font-weight: 600; }
+.memory-controls { margin: 12px 24px 20px; }
+.settings-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 14px; margin-top: 14px; }
+.settings-grid label, .workflow-body label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; min-width: 0; }
+.settings-grid input, .settings-grid select, .workspace-settings select, .workflow-body input, .workflow-body select { width: 100%; min-width: 0; padding: 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--ink); font-size: 12px; }
+.settings-grid .check-label { display: flex; align-items: center; gap: 8px; }
+.settings-grid input[type="checkbox"] { width: auto; }
+.settings-grid input[type="range"] { padding: 0; accent-color: var(--accent); }
+.workflow-actions { margin-bottom: 6px; }
+.workflow-actions button, .memory-controls button, .base-operations button { min-height: 30px; }
+.workflow-actions span { font-size: 10px; color: var(--muted); }
+#coordinate-result { display: block; text-align: right; overflow-wrap: anywhere; }
+#calc-formula, #calc-dialog-result, #register-summary { overflow-wrap: anywhere; }
+#calc-dialog-result { display: block; }
+.workflow-body { padding: 22px 28px; }
+.workflow-body .form-row { margin-top: 16px; }
+#power-dialog p { margin: 12px 0 20px; font-size: 13px; }
+.classic-display .expression-input { width: 12ch; max-width: 100%; margin-left: auto; font-family: monospace; }
+.buffer-warning { caret-color: var(--error); outline: 1px solid var(--error); }
+.data-editor, .probability-controls { margin-top: 16px; }
+.data-editor .form-row { flex-wrap: wrap; gap: 8px; }
+.data-editor .form-row > div { flex: 1; min-width: 70px; }
+@media (max-width: 560px) {
+  .workspace-settings { padding: 12px; }
+  .settings-grid { gap: 10px; }
+  .memory-controls { margin: 12px; }
+  .workflow-body { padding: 18px; }
+  .history-footer { flex-wrap: wrap; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
