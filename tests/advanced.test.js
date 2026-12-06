@@ -1,15 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDataset, statistics, linearRegression, convertBase, solvePolynomial, solveLinearSystem, derivative, integrate } from '../src/advanced.js';
+import { parseDataRecords, parseDataset, statistics, linearRegression, regression, regressionPredict, normalizedVariate, normalDistribution, convertBase, solvePolynomial, solveLinearSystem, derivative, integrate } from '../src/advanced.js';
 
 function close(actual, expected, tolerance = 1e-9) {
   assert.ok(Math.abs(actual - expected) <= tolerance * Math.max(1, Math.abs(expected)), `Expected ${actual} to be near ${expected}`);
 }
 
-test('dataset parsing accepts decimal/scientific values and ordinary separators', () => {
-  assert.deepEqual(parseDataset(' 1, -2.5; .3\n4e2  +5 '), [1, -2.5, .3, 400, 5]);
-  for (const input of ['', ' ', '1,,2', '1, ;2', ',1', '1;', '1foo', '1e', 'Infinity', 'NaN', '0xFF', '1e999']) assert.throws(() => parseDataset(input));
+test('dataset parsing distinguishes frequencies from separators and bounds expanded data', () => {
+  assert.deepEqual(parseDataset(' 1, -2.5, .3\n4e2  +5 '), [1, -2.5, .3, 400, 5]);
+  assert.deepEqual(parseDataset('5;3 -2 ; 2, 4'), [5,5,5,-2,-2,4]);
+  assert.deepEqual(parseDataRecords('5;3,4'), [{value:5,frequency:3},{value:4,frequency:1}]);
+  assert.equal(statistics(parseDataset('5;3')).count, 3);
+  for (const input of ['', ' ', '1,,2', '1, ;2', ',1', '1;', '1;0', '1;-2', '1;1.5', '1;2;3', '1foo', '1e', 'Infinity', 'NaN', '0xFF', '1e999']) assert.throws(() => parseDataset(input));
   assert.throws(() => parseDataset(Array(5001).fill('1').join(',')), /5000/);
+  assert.throws(() => parseDataset('1;5000,2'), /5000/);
+  assert.equal(parseDataset('1;5000').length, 5000);
 });
 
 test('statistics match the independent fx-100MS worked example', () => {
@@ -48,6 +53,73 @@ test('linear regression returns slope, intercept, correlation, and R squared', (
   assert.throws(() => linearRegression([1,1], [2,3]), /different X/);
   assert.throws(() => linearRegression([1,2], [3]), /same number/);
   assert.throws(() => linearRegression([1], [3]), /two pairs/);
+});
+
+test('six regressions recover known models, full summaries, and forward/inverse predictions', () => {
+  const cases = [
+    ['linear', [1,2,3], [3,5,7], 1,2],
+    ['logarithmic', [1,Math.E,Math.E**2], [1,3,5], 1,2],
+    ['exponential', [0,1,2], [2,2*Math.E,2*Math.E**2], 2,1],
+    ['power', [1,2,3], [2,8,18], 2,2],
+    ['inverse', [1,2,4], [5,3,2], 1,4],
+    ['quadratic', [-2,-1,0,1,2], [9,2,1,6,17], 1,2],
+  ];
+  for (const [model,xs,ys,A,B] of cases) {
+    const fit = regression(xs,ys,model);
+    close(fit.A,A); close(fit.B,B);
+    assert.equal(fit.count,xs.length);
+    close(fit.sumX,xs.reduce((a,b) => a+b)); close(fit.sumY,ys.reduce((a,b) => a+b));
+    close(fit.sumXX,xs.reduce((a,b) => a+b*b,0)); close(fit.sumYY,ys.reduce((a,b) => a+b*b,0));
+    close(fit.sumXY,xs.reduce((a,b,i) => a+b*ys[i],0));
+    close(fit.meanX,statistics(xs).mean); close(fit.meanY,statistics(ys).mean);
+    close(fit.populationStdDevX,statistics(xs).populationStdDev); close(fit.sampleStdDevY,statistics(ys).sampleStdDev);
+    close(regressionPredict(fit,xs[1]),ys[1]);
+    assert.ok(regressionPredict(fit,ys[1],'x').some(x => Math.abs(x-xs[1]) < 1e-8));
+    if (model !== 'quadratic') close(Math.abs(fit.correlation),1);
+    else { close(fit.C,3); assert.equal(fit.sumXXX,0); assert.equal(fit.sumXXXX,34); assert.equal(fit.sumXXY,112); }
+  }
+  // Independent worked examples from CASIO's REG manual.
+  const line = regression([10,15,20,25,30],[1003,1005,1010,1011,1014]);
+  close(line.A,997.4); close(line.B,.56); close(line.correlation,.982607368);
+  close(regressionPredict(line,-5),994.6); close(regressionPredict(line,1000,'x')[0],4.642857143);
+  const quad = regression([29,50,74,103,118],[1.6,23.5,38,46.4,48],'quadratic');
+  close(quad.A,-35.59856934); close(quad.B,1.495939413); close(quad.C,-.00671629667);
+  close(regressionPredict(quad,16),-13.38291067);
+  [47.14556728,175.5872105].forEach((x,i) => close(regressionPredict(quad,20,'x')[i],x));
+});
+
+test('regression handles model domains, constant/singular data, and offset quadratic predictions', () => {
+  for (const [model,x,y] of [['logarithmic',[0,1],[1,2]],['power',[1,2],[0,2]],['exponential',[1,2],[-1,2]],['inverse',[0,1],[1,2]],['quadratic',[1,1,2],[1,2,3]]]) {
+    assert.throws(() => regression(x,y,model));
+  }
+  assert.throws(() => regression([1,2],[2,3],'cubic'));
+  assert.throws(() => regression([1,2],[2]));
+  const constant = regression([1,2,3],[4,4,4]);
+  assert.equal(constant.correlation,null);
+  assert.throws(() => regressionPredict(constant,4,'x'),/Every/);
+  assert.throws(() => regressionPredict(constant,5,'x'),/no X/);
+  const parabola = regression([-1,0,1],[1,0,1],'quadratic');
+  assert.deepEqual(regressionPredict(parabola,-1,'x'),[]);
+  const shifted = regression([1e12-2,1e12-1,1e12,1e12+1,1e12+2],[9,2,1,6,17],'quadratic');
+  close(regressionPredict(shifted,1e12+1),6);
+  assert.throws(() => regressionPredict(shifted,Infinity));
+});
+
+test('normal distribution uses CASIO P/Q/R conventions and preserves small tails', () => {
+  assert.deepEqual(normalDistribution(0),{P:.5,Q:0,R:.5});
+  close(normalizedVariate(53,[55,54,51,55,53,53,54,52]),-.2847473987257497);
+  close(normalDistribution(-.28).P,.3897387524442028,1e-11);
+  close(normalDistribution(1.96).P,.9750021048517795,1e-10);
+  assert.ok(Math.abs(normalDistribution(8).R / 6.22096057427178e-16 - 1) < 1e-8);
+  for (const t of [-5,-1,.5,3]) {
+    const p=normalDistribution(t), opposite=normalDistribution(-t);
+    close(p.P+p.R,1); close(p.P,opposite.R); close(p.Q,-opposite.Q);
+  }
+  assert.equal(normalDistribution(1e308).R,0);
+  close(normalDistribution(1e-12).Q,1e-12/Math.sqrt(2*Math.PI),1e-25);
+  assert.doesNotThrow(() => normalDistribution(Number.MIN_VALUE));
+  assert.throws(() => normalDistribution(Infinity));
+  assert.throws(() => normalizedVariate(1,[2,2]));
 });
 
 test('BASE uses signed widths, two’s complement, and independent conversion overflows', () => {

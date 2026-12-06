@@ -33,16 +33,27 @@ function sum(values) {
   return finiteResult(total + correction);
 }
 
-export function parseDataset(text) {
+export function parseDataRecords(text) {
   if (typeof text !== 'string' || !text.trim()) throw new Error('Enter at least one number.');
   const trimmed = text.trim();
-  if (/^[,;]|[,;]$|[,;]\s*[,;]/.test(trimmed)) throw new Error('A data value is missing between separators.');
-  const tokens = trimmed.split(/[,;\s]+/);
+  if (trimmed.length > 100000) throw new Error('The dataset text is too long.');
+  if (/^,|,$|,\s*,/.test(trimmed)) throw new Error('A data value is missing between separators.');
+  const tokens = trimmed.replace(/\s*;\s*/g, ';').split(/[,\s]+/);
   if (tokens.length > MAX_DATA_POINTS) throw new Error(`Use at most ${MAX_DATA_POINTS} data points.`);
+  let count = 0;
   return tokens.map((token) => {
-    if (!NUMBER_TOKEN.test(token)) throw new Error(`“${token.slice(0,24)}” is not a valid number.`);
-    return requireFinite(Number(token), 'Every data point');
+    const [value, frequency = '1', extra] = token.split(';');
+    if (!NUMBER_TOKEN.test(value) || extra !== undefined) throw new Error(`“${token.slice(0,24)}” is not a valid value;frequency record.`);
+    if (!/^\d+$/.test(frequency) || Number(frequency) < 1) throw new Error('Frequency must be a positive whole number.');
+    count += Number(frequency);
+    if (count > MAX_DATA_POINTS) throw new Error(`Use at most ${MAX_DATA_POINTS} data points, including frequencies.`);
+    return { value: requireFinite(Number(value), 'Every data point'), frequency: Number(frequency) };
   });
+}
+
+export function parseDataset(text) {
+  // Ponytail: expand at most 5,000 observations to reuse every statistic; use weighted sums if this ceiling grows.
+  return parseDataRecords(text).flatMap(({ value, frequency }) => Array(frequency).fill(value));
 }
 
 export function statistics(values) {
@@ -85,6 +96,114 @@ export function linearRegression(xs, ys) {
   const intercept = finiteResult(meanY - slope * meanX);
   const correlation = scaleY === 0 ? null : Math.max(-1, Math.min(1, xy / Math.sqrt(xx * yy)));
   return { slope, intercept, correlation, rSquared: correlation === null ? null : correlation * correlation };
+}
+
+const REGRESSION_MODELS = ['linear', 'logarithmic', 'exponential', 'power', 'inverse', 'quadratic'];
+
+/** The six REG models, with summaries of the original (untransformed) observations. */
+export function regression(xs, ys, model = 'linear') {
+  if (!REGRESSION_MODELS.includes(model)) throw new Error('Choose one of the six regression models.');
+  validateDataset(xs, 'X dataset'); validateDataset(ys, 'Y dataset');
+  if (xs.length !== ys.length) throw new Error('X and Y must have the same number of values.');
+  const x = statistics(xs), y = statistics(ys);
+  const fit = {
+    model, count: x.count, sumX: x.sum, sumXX: x.sumSquares, sumY: y.sum, sumYY: y.sumSquares,
+    sumXY: sum(xs.map((value, i) => finiteResult(value * ys[i]))), meanX: x.mean, meanY: y.mean,
+    populationStdDevX: x.populationStdDev, sampleStdDevX: x.sampleStdDev,
+    populationStdDevY: y.populationStdDev, sampleStdDevY: y.sampleStdDev,
+  };
+  if (model !== 'quadratic') {
+    if (['logarithmic', 'power'].includes(model) && xs.some(value => value <= 0)) throw new Error('This model requires positive X values.');
+    if (['exponential', 'power'].includes(model) && ys.some(value => value <= 0)) throw new Error('This model requires positive Y values.');
+    if (model === 'inverse' && xs.includes(0)) throw new Error('Inverse regression requires nonzero X values.');
+    const transformedX = xs.map(value => ['logarithmic', 'power'].includes(model) ? Math.log(value) : model === 'inverse' ? finiteResult(1 / value) : value);
+    const transformedY = ys.map(value => ['exponential', 'power'].includes(model) ? Math.log(value) : value);
+    const line = linearRegression(transformedX, transformedY);
+    const A = ['exponential', 'power'].includes(model) ? finiteResult(Math.exp(line.intercept)) : line.intercept;
+    if (A === 0 && ['exponential', 'power'].includes(model)) throw new Error('The regression coefficient is below the supported numerical range.');
+    return { ...fit, A, B: line.slope, correlation: line.correlation, rSquared: line.rSquared };
+  }
+  if (new Set(xs).size < 3) throw new Error('Quadratic regression needs at least three different X values.');
+  const scaleX = Math.max(...xs.map(value => Math.abs(value - x.mean)));
+  const scaleY = Math.max(...ys.map(value => Math.abs(value - y.mean))) || 1;
+  const z = xs.map(value => (value - x.mean) / scaleX), v = ys.map(value => (value - y.mean) / scaleY);
+  const q = [], r = Array.from({ length: 3 }, () => [0, 0, 0]);
+  // Centered/scaled QR avoids squaring the condition number as normal equations would.
+  for (let column = 0; column < 3; column++) {
+    let values = z.map(value => value ** column);
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < column; i++) {
+      const projection = sum(values.map((value, j) => value * q[i][j]));
+      r[i][column] += projection;
+      values = values.map((value, j) => value - projection * q[i][j]);
+    }
+    const norm = Math.hypot(...values);
+    if (norm <= 64 * Number.EPSILON * Math.sqrt(xs.length)) throw new Error('The quadratic fit is numerically singular.');
+    r[column][column] = norm; q.push(values.map(value => value / norm));
+  }
+  const coefficients = q.map(values => sum(values.map((value, i) => value * v[i])));
+  for (let i = 2; i >= 0; i--) {
+    for (let j = i + 1; j < 3; j++) coefficients[i] -= r[i][j] * coefficients[j];
+    coefficients[i] /= r[i][i];
+  }
+  const C = finiteResult((coefficients[2] * scaleY / scaleX) / scaleX);
+  const B = finiteResult(coefficients[1] * scaleY / scaleX - 2 * C * x.mean);
+  const A = finiteResult(y.mean + coefficients[0] * scaleY - x.mean * (B + C * x.mean));
+  return { ...fit, A, B, C, correlation: null, rSquared: null, originX: x.mean, originY: y.mean, scaleX, scaleY, coefficients,
+    sumXXX: sum(xs.map(value => finiteResult(value ** 3))),
+    sumXXY: sum(xs.map((value, i) => finiteResult(value * value * ys[i]))),
+    sumXXXX: sum(xs.map(value => finiteResult(value ** 4))),
+  };
+}
+
+/** Predict y, or return all real x predictions (zero, one, or two). */
+export function regressionPredict(fit, value, target = 'y') {
+  requireFinite(value, 'Prediction input');
+  if (!fit || !REGRESSION_MODELS.includes(fit.model) || !['x', 'y'].includes(target)) throw new Error('Choose a fitted model and prediction direction.');
+  const { model, A, B, C = 0 } = fit;
+  [A, B, C].forEach(coefficient => requireFinite(coefficient, 'Regression coefficient'));
+  if (target === 'y') {
+    if (['logarithmic', 'power'].includes(model) && value <= 0) throw new Error('This model requires a positive X value.');
+    if (model === 'inverse' && value === 0) throw new Error('Inverse regression requires a nonzero X value.');
+    const z = model === 'quadratic' ? (value - fit.originX) / fit.scaleX : 0;
+    return finiteResult(model === 'linear' ? A + B * value : model === 'logarithmic' ? A + B * Math.log(value)
+      : model === 'exponential' ? Math.exp(Math.log(A) + B * value) : model === 'power' ? Math.exp(Math.log(A) + B * Math.log(value))
+      : model === 'inverse' ? A + B / value
+      : fit.originY + fit.scaleY * (fit.coefficients[0] + z * (fit.coefficients[1] + z * fit.coefficients[2])));
+  }
+  if (model === 'quadratic') {
+    const [a, b, c] = fit.coefficients;
+    if (b === 0 && c === 0) throw new Error(value === A ? 'Every X value is a prediction.' : 'There is no X prediction for this constant model.');
+    return [...new Set(solvePolynomial([c, b, a - (value - fit.originY) / fit.scaleY])
+      .filter(root => root.im === 0).map(root => finiteResult(fit.originX + fit.scaleX * root.re)))];
+  }
+  if (B === 0) throw new Error(value === A ? 'Every X value is a prediction.' : 'There is no X prediction for this constant model.');
+  if ((['exponential', 'power'].includes(model) && value <= 0) || (model === 'inverse' && value === A)) return [];
+  const prediction = finiteResult(model === 'linear' ? (value - A) / B : model === 'logarithmic' ? Math.exp((value - A) / B)
+    : model === 'exponential' ? (Math.log(value) - Math.log(A)) / B
+    : model === 'power' ? Math.exp((Math.log(value) - Math.log(A)) / B) : B / (value - A));
+  if (prediction === 0 && ['logarithmic', 'power', 'inverse'].includes(model)) throw new Error('The X prediction is below the supported numerical range.');
+  return [prediction];
+}
+
+export function normalizedVariate(value, values) {
+  requireFinite(value, 'X value');
+  const { mean, populationStdDev } = statistics(values);
+  if (populationStdDev === 0) throw new Error('Normalized variates need a nonzero population standard deviation.');
+  return finiteResult((value - mean) / populationStdDev);
+}
+
+/** CASIO convention: P = left tail, Q = signed area from zero, R = right tail. */
+export function normalDistribution(t) {
+  requireFinite(t, 'Normalized variate');
+  const x = Math.abs(t), density = Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI);
+  if (x < 1) {
+    const Q = x < 1e-8 ? t / Math.sqrt(2 * Math.PI)
+      : Math.sign(t) * integrate(value => Math.exp(-value * value / 2) / Math.sqrt(2 * Math.PI), 0, x);
+    return { P: 0.5 + Q, Q, R: 0.5 - Q };
+  }
+  // Ponytail: the omitted tail beyond t+12 is <2e-33; use erfc if greater precision is ever required.
+  const tail = density === 0 ? 0 : density * integrate(value => Math.exp(-x * value - value * value / 2), 0, 12);
+  return { P: t < 0 ? tail : 1 - tail, Q: Math.sign(t) * (0.5 - tail), R: t < 0 ? 1 - tail : tail };
 }
 
 /** BASE uses the manual's signed widths; a narrower output can overflow independently. */
