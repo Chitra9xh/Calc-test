@@ -30,6 +30,7 @@ The header's **100MS view / Workspace view** button switches interfaces. Phones 
 | SHIFT → MODE (CLR) | Select Mcl (Scl in statistics), Mode, or All; press `=` to confirm or AC to cancel. |
 | ALPHA → key | `(−)`→A, `°′″`→B, `hyp`→C, `sin`→D, `cos`→E, `tan`→F, `)`→X, `,`→Y, `M+`→M. ALPHA → CALC inserts an equation's `=`. |
 | SHIFT → `=` in COMP | Evaluate a physical percentage immediately: `1500 × 12 SHIFT =` gives `180`; `660 ÷ 880 SHIFT =` gives `75`. After `2500 × 15 SHIFT =`, press `+` for `2875` or `−` for `2125`. |
+| nCr / nPr | Enter `n`, then SHIFT → `÷` for nCr or SHIFT → `×` for nPr, then `r`, then `=`. For example, `5 SHIFT ÷ 2 =` gives `10`; `5 SHIFT × 2 =` gives `20`. After a result, these keys use Ans as `n`. |
 | CALC | Enter a formula, press CALC, and enter each prompted value followed by `=`. Press CALC again to substitute another set of values. |
 | SHIFT → CALC (SOLVE) | Enter an equation or expression equal to zero. The first SHIFT → CALC opens variable prompts; enter known values and use `=` or Replay to advance. At the desired unknown's prompt, enter an initial guess and press SHIFT → CALC **again** to solve for that selected variable. |
 | SD / REG | MODE twice, then `1` for SD or `2` for REG. Enter an observation (or `x,y` pair), then M+ (DT) to save it; SHIFT → comma enters a frequency separator. SHIFT → `1` opens S-SUM, SHIFT → `2` opens S-VAR and regression results, and SHIFT → `3` opens DISTR in SD. Select a statistic, then `=` to evaluate it. |
@@ -41,6 +42,8 @@ This is a functional browser recreation of the face and key menus using the exis
 ## Enter calculations in Workspace view
 
 The expressions below use Workspace view. Type an expression, then press **Enter** or **=**. Functions use parentheses and comma-separated arguments in Dot mode. In Comma mode, use a decimal comma and semicolons between arguments: `1,5+2,25` and `log(8;2)`. Statistical datasets always use dot decimals and semicolon frequencies, regardless of display locale.
+
+For the **nCr/nPr keypad keys**, enter `n`, press SHIFT then `x!` (nCr) or `1/x` (nPr), enter `r`, and press `=`. They also continue from the previous result. Typed expressions accept either `5 nCr 2` / `5 nPr 2` or `nCr(5,2)` / `nPr(5,2)`. Both operands must be nonnegative integers with `r ≤ n`.
 
 | Expression or action | Result / behavior |
 | --- | --- |
