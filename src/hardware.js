@@ -10,8 +10,12 @@ export function initHardware(api) {
   const basic = { lparen:'(', rparen:')', comma:',', decimal:'.', mul:'*', div:'/', add:'+', sub:'-', negative:'-', square:'²', cube:'³', reciprocal:'⁻¹', power:'^', sqrt:'sqrt(', log:'log(', ln:'ln(', integral:'integral(', ans:'Ans', exp:'*10^' };
   let active = false, off = false, shift = false, alpha = false, hyperbolic = false, insertMode = false;
   let entry = '', cursor = 0, evaluated = false, menu = null, prompt = null, error = '', label = '';
-  let memoryAction = '', mode = 'COMP', base = 10, component = false, historyIndex = -1, review = null, roots = null, calcRepeat = null;
+  let memoryAction = '', mode = 'COMP', base = 10, component = false, historyIndex = -1, review = null, roots = null, calcRepeat = null, baseSource = '';
   const context = () => ({ ...api.options('',true), decimalComma:false, complex:mode === 'CMPLX' });
+  const baseExpression = source => source.replace(/\bAns\b/g,()=>{
+    if (typeof state.ans !== 'number') throw new Error('BASE requires a real answer.');
+    return '(d'+Math.trunc(state.ans)+')';
+  });
   const numericText = value => typeof value === 'number' ? String(value) : '(' + value.re + '+(' + value.im + ')i)';
   const formatted = value => formatNumber(value,{ ...api.formatOptions(), notation:state.notation === 'auto' ? 'norm1' : state.notation, precision:state.notation === 'sci' ? state.precision : 10, complexFormat:'rectangular' });
   const notify = message => { $('#hw-announcement').textContent = message; };
@@ -27,6 +31,7 @@ export function initHardware(api) {
   function digits(text) {
     output.replaceChildren();
     const spoken = document.createElement('span'); spoken.className = 'sr-only'; spoken.textContent = text; output.append(spoken);
+    output.setAttribute('aria-label',text);
     if (!text) return;
     const match = text.match(/^(-?[\d.,]+)(?:e([+-]?\d+))?$/i);
     if (!match) { const literal = document.createElement('span'); literal.className = 'hw-literal-result'; literal.textContent = text; literal.setAttribute('aria-hidden','true'); output.append(literal); return; }
@@ -94,18 +99,20 @@ export function initHardware(api) {
     control.dispatchEvent(new Event('change',{bubbles:true})); api.syncSettings();
   }
   function publish(value,text='') { api.publish(value); label = text; evaluated = true; component = false; }
-  function resetEntry() { entry = ''; cursor = 0; evaluated = false; label = ''; error = ''; review = roots = calcRepeat = null; api.clearExpression(); }
+  function resetEntry() { entry = ''; cursor = 0; evaluated = false; label = ''; error = ''; review = roots = calcRepeat = null; baseSource=''; api.clearExpression(); }
   function write(text) {
     if (prompt) {
       if (prompt.fresh) { prompt.input = ''; prompt.fresh = false; }
       if (prompt.input.length + text.length > 79) throw new Error('79 steps maximum.');
       prompt.input += text; return;
     }
-    if (evaluated) { entry = /^[+*/^!%²³⁻∠ⁿ]/.test(text) || /^\s*n[PC]r/.test(text) || text === '-' ? 'Ans' : ''; cursor = entry.length; evaluated = false; roots = null; }
+    if (evaluated) { entry = /^[+*/^!%²³⁻∠ⁿ]/.test(text) || /^\s*(?:n[PC]r|and|or|xor|xnor)\b/.test(text) || text === '-' ? 'Ans' : ''; cursor = entry.length; evaluated = false; roots = null; }
     const next = entry.slice(0,cursor) + text + entry.slice(insertMode ? cursor : Math.min(entry.length,cursor + text.length));
     if (countSteps(next) > 79) throw new Error('79 steps maximum.');
     entry = next; cursor += text.length; label = ''; component = false; error = ''; historyIndex = -1;
-    calcRepeat = null; api.clearFlow(); expression.value = entry; api.markEdited(); api.persist();
+    calcRepeat = null; api.clearFlow();
+    if (mode==='BASE') { baseSource=''; $('#base-input').value=entry; } else { expression.value = entry; api.markEdited(); }
+    api.persist();
   }
   function loadEntry(text) { entry = text; cursor = text.length; evaluated = false; label = ''; error = ''; }
 
@@ -117,8 +124,9 @@ export function initHardware(api) {
     if (!entry.trim()) return;
     const source = mode === 'SD' ? probabilitySource(compile(entry)) : compile(entry);
     if (mode === 'BASE') {
-      const answer = convertBase(source,base), value = Number(answer.decimal);
-      api.addHistory({expression:source,value,mode:'base',base,angle:state.angle,at:new Date().toISOString()});
+      baseSource=baseExpression(source);
+      const answer = convertBase(baseSource,base), value = Number(answer.decimal);
+      api.addHistory({expression:baseSource,value,mode:'base',base,angle:state.angle,at:new Date().toISOString()});
       publish(value); return;
     }
     if (expression.value !== source) { expression.value = source; api.markEdited(); }
@@ -411,14 +419,15 @@ export function initHardware(api) {
       if (shifted) { write('%'); return; }
       calculate(); return;
     }
+    if (key==='negative' && !shifted && evaluated && !prompt && !(mode==='BASE' && base===16)) { entry=''; cursor=0; evaluated=false; roots=null; label=''; }
     if (mode==='BASE') {
       if (key==='reciprocal') { logicMenu(); return; }
       const next=({square:10,power:16,log:2,ln:8})[key];
       if (next) {
-        const value=evaluated?state.value:entry?Number(convertBase(entry,base).decimal):state.value;
+        const value=evaluated?state.value:entry?Number(convertBase(baseExpression(entry),base).decimal):state.value;
         const display=convertBase('d'+Math.trunc(value),10)[({2:'binary',8:'octal',10:'decimal',16:'hex'})[next]];
         if (display==='Overflow') throw new Error('Result is outside this base range.');
-        base=next; $('#base-from').value=String(base); loadEntry(display); publish(value); return;
+        base=next; $('#base-from').value=String(base); baseSource=display; loadEntry(display); publish(value); return;
       }
       if (registers[key] && 'ABCDEF'.includes(registers[key]) && base===16) { write(registers[key]); return; }
       if (/^\d$/.test(key) || ['lparen','rparen','negative','mul','div','add','sub','decimal','ans'].includes(key)) { write(basic[key] ?? key); return; }
@@ -474,17 +483,24 @@ export function initHardware(api) {
     $('#view-toggle').setAttribute('aria-label',value?'Switch to workspace view':'Switch to 100MS calculator view');
     if (remember) state.view=value?'hardware':'workspace';
     if (value) {
+      if (!remember && !state.view) state.fractionFormat='mixed';
       mode=({scientific:'COMP',complex:'CMPLX',statistics:$('#stats-kind').value==='summary'?'SD':'REG',equations:'EQN',base:'BASE',calculus:'COMP'})[state.mode] || 'COMP';
       if (state.mode==='calculus') api.setMode('scientific');
       entry=state.decimalComma?expression.value.replace(/,/g,'.').replace(/;/g,','):expression.value;
       cursor=entry.length; evaluated=state.justEvaluated; menu=prompt=null; label=''; error=''; off=false;
-      if (mode==='BASE') { base=Number($('#base-from').value); entry=$('#base-input').value; cursor=entry.length; try { state.value=Number(convertBase(entry || '0',base).decimal); } catch { state.value=0; } }
+      if (mode==='BASE') { base=Number($('#base-from').value); entry=$('#base-input').value; baseSource=entry; cursor=entry.length; try { state.value=Number(convertBase(baseExpression(entry || '0'),base).decimal); } catch { state.value=0; } }
       if (mode==='EQN') equationMenu();
       api.displayValue(); render();
     } else if (previous) {
-      expression.value=compile(entry);
-      if (state.decimalComma) expression.value=expression.value.replace(/,/g,';').replace(/\./g,',');
-      api.markEdited(); api.displayValue(); $('#view-toggle').focus({preventScroll:true});
+      if (mode==='BASE') {
+        $('#base-input').value=evaluated && baseSource ? baseSource : baseExpression(entry); $('#base-from').value=String(base);
+        if (evaluated) api.showBase(convertBase($('#base-input').value || '0',base));
+      } else {
+        expression.value=compile(entry);
+        if (state.decimalComma) expression.value=expression.value.replace(/,/g,';').replace(/\./g,',');
+        api.markEdited();
+      }
+      api.displayValue(); $('#view-toggle').focus({preventScroll:true});
     }
     api.persist();
   }

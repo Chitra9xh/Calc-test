@@ -22,7 +22,7 @@ const state = {
   precision: Number.isInteger(stored.precision) && stored.precision >= 1 && stored.precision <= 10 ? stored.precision : 10,
   decimalComma: stored.decimalComma === true, grouping: stored.grouping === true,
   engineeringSymbols: stored.engineeringSymbols === true, engineeringShift: 0,
-  fractionFormat: stored.fractionFormat === 'improper' ? 'improper' : 'mixed',
+  fractionFormat: stored.fractionFormat === 'mixed' ? 'mixed' : 'improper',
   complexFormat: ['rectangular','polar','real','imag'].includes(stored.complexFormat) ? stored.complexFormat : 'rectangular',
   classic: stored.classic === true,
   contrast: Number.isFinite(stored.contrast) && stored.contrast >= 70 && stored.contrast <= 140 ? stored.contrast : 100,
@@ -836,7 +836,7 @@ persist();
 hardware = initHardware({
   state, expression, options, formatOptions, calculate, action, setMode, setAngle, setRegister,
   clearExpression, clearFlow, markEdited, displayValue, syncSettings, persist, recallHistory,
-  clearStatRegisters, addHistory,
+  clearStatRegisters, addHistory, showBase,
   refresh() { renderRegisters(); syncSettings(); displayValue(); renderHistory(); persist(); },
   publish(value) {
     if (!validValue(value)) throw new Error('Result is outside the supported numeric range.');

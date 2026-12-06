@@ -351,6 +351,7 @@ try {
   assert.ok(await page.locator('#hardware-view').isVisible());
   assert.ok(await page.locator('body').evaluate(element => element.classList.contains('hardware-active')));
   await hardwareKeys(page,'ac','2','add','3','mul','4','equals'); assert.equal(await hardwareResult(page),'14');
+  await hardwareKeys(page,'ac','5','equals','negative','2','equals'); assert.equal(await hardwareResult(page),'-2');
   await hardwareKeys(page,'ac','sin','3','0','rparen','equals'); close(await hardwareResult(page),.5);
   await hardwareKeys(page,'ac','shift','sin','0','decimal','5','rparen','equals'); close(await hardwareResult(page),30);
   await hardwareKeys(page,'ac','7','equals','shift','rcl','negative');
@@ -358,7 +359,13 @@ try {
   await hardwareKeys(page,'ac','rcl','negative','equals'); assert.equal(await hardwareResult(page),'7');
   await hardwareKeys(page,'mode'); assert.match(await page.locator('#hw-menu').textContent(),/COMP.*CMPLX/s);
   await hardwareKeys(page,'mode'); assert.match(await page.locator('#hw-menu').textContent(),/SD.*REG.*BASE/s);
+  await page.screenshot({ path: fileURLToPath(new URL('hardware-mode-menu.png', screenshots)), fullPage: true });
   await hardwareKeys(page,'3','ac','2','add','3','equals'); assert.equal(await hardwareResult(page),'5');
+  const baseEntry = await page.locator('#hw-expression').inputValue();
+  await page.locator('#view-toggle').click(); assert.equal(await page.locator('#base-input').inputValue(),baseEntry);
+  await page.locator('#view-toggle').click(); assert.equal(await page.locator('#hw-expression').inputValue(),baseEntry); assert.equal(await hardwareResult(page),'5');
+  await hardwareKeys(page,'add','2','equals'); assert.equal(await hardwareResult(page),'7');
+  await hardwareKeys(page,'ac','ans','equals'); assert.equal(await hardwareResult(page),'7');
   await hardwareKeys(page,'mode','1','ac','2','add','3','mul','4','equals');
   check('Physical keys, SHIFT inverse trig, ALPHA/STO/RCL memory, and MODE pages');
 
@@ -383,7 +390,9 @@ try {
   await hardwareKeys(page,'ac','shift','2','1','equals'); close(await hardwareResult(page),2);
   await hardwareKeys(page,'ac','shift','3','1','0','rparen','equals'); close(await hardwareResult(page),.5);
   await hardwareKeys(page,'mode','mode','2','1','shift','mode','1','equals');
-  for (const [x,y] of [['1','3'],['2','5'],['3','7']]) await hardwareKeys(page,x,'comma',y,'mplus');
+  await hardwareKeys(page,'1','comma','3','mplus','ac','shift','1','3','equals'); close(await hardwareResult(page),1);
+  await hardwareKeys(page,'ac');
+  for (const [x,y] of [['2','5'],['3','7']]) await hardwareKeys(page,x,'comma',y,'mplus');
   await hardwareKeys(page,'ac','shift','2','right','right','1','equals'); close(await hardwareResult(page),1);
   await hardwareKeys(page,'mode','mode','3','ac','1','5','reciprocal','1','1','0','equals'); close(await hardwareResult(page),10);
   await hardwareKeys(page,'mode','1','mode','mode','mode','mode','mode','1','2');

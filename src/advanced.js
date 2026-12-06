@@ -113,11 +113,12 @@ export function regression(xs, ys, model = 'linear', { summaryOnly = false } = {
     populationStdDevX: x.populationStdDev, sampleStdDevX: x.sampleStdDev,
     populationStdDevY: y.populationStdDev, sampleStdDevY: y.sampleStdDev,
   };
-  if (summaryOnly) return model === 'quadratic' ? { ...fit,
+  if (model === 'quadratic') Object.assign(fit, {
     sumXXX: sum(xs.map(value => finiteResult(value ** 3))),
     sumXXY: sum(xs.map((value,i) => finiteResult(value * value * ys[i]))),
     sumXXXX: sum(xs.map(value => finiteResult(value ** 4))),
-  } : fit;
+  });
+  if (summaryOnly) return fit;
   if (model !== 'quadratic') {
     if (['logarithmic', 'power'].includes(model) && xs.some(value => value <= 0)) throw new Error('This model requires positive X values.');
     if (['exponential', 'power'].includes(model) && ys.some(value => value <= 0)) throw new Error('This model requires positive Y values.');
@@ -154,11 +155,7 @@ export function regression(xs, ys, model = 'linear', { summaryOnly = false } = {
   const C = finiteResult((coefficients[2] * scaleY / scaleX) / scaleX);
   const B = finiteResult(coefficients[1] * scaleY / scaleX - 2 * C * x.mean);
   const A = finiteResult(y.mean + coefficients[0] * scaleY - x.mean * (B + C * x.mean));
-  return { ...fit, A, B, C, correlation: null, rSquared: null, originX: x.mean, originY: y.mean, scaleX, scaleY, coefficients,
-    sumXXX: sum(xs.map(value => finiteResult(value ** 3))),
-    sumXXY: sum(xs.map((value, i) => finiteResult(value * value * ys[i]))),
-    sumXXXX: sum(xs.map(value => finiteResult(value ** 4))),
-  };
+  return { ...fit, A, B, C, correlation: null, rSquared: null, originX: x.mean, originY: y.mean, scaleX, scaleY, coefficients };
 }
 
 /** Predict y, or return all real x predictions (zero, one, or two). */
