@@ -228,6 +228,7 @@ try {
   await page.locator('#calc-submit').click(); assert.match(await page.locator('#calc-dialog-result').textContent(),/X\s*=\s*1\.41421356/);
   await page.locator('#calc-dialog-close').click();
   assert.equal(await calculate('2+3:Ans*2'),'5'); assert.match(await page.locator('#display-status').textContent(), /Statement 1\/2/);
+  await page.locator('[data-action="fraction"]').click(); assert.equal(await result(),'5');
   await input.press('Enter'); assert.equal(await result(),'10');
   await calculate('7'); await calculate('8'); await page.locator('#history-list .history-item').nth(1).click();
   await page.locator('#history-copy').click(); assert.match(await input.inputValue(), /:/);
@@ -302,7 +303,8 @@ try {
   assert.equal(await calculate('M'),'17');
   await page.locator('#clear-kind').selectOption('all'); await page.locator('#clear-workspace').click();
   assert.equal(await page.locator('#history-count').textContent(),'0'); assert.equal(await calculate('M'),'0');
-  await calculate('2+2'); await page.locator('[data-example]').nth(1).click(); assert.equal(await result(),'120');
+  await calculate('2+2'); await mode('scientific'); await page.locator('[data-angle="DEG"]').click(); await input.press('Enter'); assert.equal(await result(),'4');
+  await page.locator('[data-example]').nth(1).click(); assert.equal(await result(),'120');
   check('BASE logic/signed replay, explicit calculus controls, classic limits, and targeted/full resets');
 
   // Capture real, reproducible calculations for visual review.

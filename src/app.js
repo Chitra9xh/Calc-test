@@ -142,7 +142,7 @@ function displayValue(status) {
 function setAngle(angle) {
   const changed = state.angle !== angle;
   state.angle = angle;
-  if (changed) clearFlow();
+  clearFlow();
   $$('[data-angle]').forEach(button => {
     button.classList.toggle('selected', button.dataset.angle === angle);
     button.setAttribute('aria-pressed', String(button.dataset.angle === angle));
@@ -243,9 +243,9 @@ function options(text = expression.value, bindX = false) {
   if (!bindX && names.includes('X')) variables.X = readX();
   return { ...formatOptions(), angle: state.angle, ans: state.ans, memory: state.memory, variables, complex: state.mode === 'complex' };
 }
-function calculate() {
+function calculate(advance = false) {
   if (!expression.value.trim()) { focusExpression(); return state.value; }
-  if (state.justEvaluated && !calculationError) return state.value;
+  if (!calculationError && (state.justEvaluated || !advance && sequence && sequenceIndex > 0)) return state.value;
   try {
     if (!sequence) {
       const inputOptions = options();
@@ -328,7 +328,7 @@ function action(name) {
     return;
   }
   if (name === 'shift') { setShift(!shifted); return; }
-  if (name === 'equals') calculate();
+  if (name === 'equals') calculate(true);
   else if (name === 'clear') clearExpression();
   else if (name === 'delete') deleteCharacter();
   else if (name === 'fraction') toggleFraction();
@@ -625,12 +625,12 @@ document.addEventListener('keydown', event => {
   const otherInput = target !== expression && (target.matches('input, textarea, select') || target.isContentEditable);
   if (otherInput) return;
   if (event.key === 'Escape') { event.preventDefault(); clearExpression(); }
-  else if ((event.key === 'Enter' || event.key === '=') && (target === expression || target === document.body)) { event.preventDefault(); calculate(); }
+  else if ((event.key === 'Enter' || event.key === '=') && (target === expression || target === document.body)) { event.preventDefault(); calculate(true); }
   else if (target !== expression && event.key === 'Backspace') { event.preventDefault(); deleteCharacter(); }
   else if (target !== expression && event.key.length === 1 && /^[a-zA-Z0-9.()+\-*/^!%,]$/.test(event.key)) { event.preventDefault(); insert(event.key); }
 });
 
-$$('.mode-tab').forEach(button => button.addEventListener('click', () => { setMode(button.dataset.mode); state.justEvaluated = false; persist(); }));
+$$('.mode-tab').forEach(button => button.addEventListener('click', () => { setMode(button.dataset.mode); persist(); }));
 $('.mode-tabs').addEventListener('keydown', event => {
   const buttons = $$('.mode-tab'); const index = buttons.indexOf(document.activeElement);
   if (index < 0) return;
