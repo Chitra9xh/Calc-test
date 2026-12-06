@@ -102,7 +102,7 @@ export function linearRegression(xs, ys) {
 const REGRESSION_MODELS = ['linear', 'logarithmic', 'exponential', 'power', 'inverse', 'quadratic'];
 
 /** The six REG models, with summaries of the original (untransformed) observations. */
-export function regression(xs, ys, model = 'linear') {
+export function regression(xs, ys, model = 'linear', { summaryOnly = false } = {}) {
   if (!REGRESSION_MODELS.includes(model)) throw new Error('Choose one of the six regression models.');
   validateDataset(xs, 'X dataset'); validateDataset(ys, 'Y dataset');
   if (xs.length !== ys.length) throw new Error('X and Y must have the same number of values.');
@@ -113,6 +113,12 @@ export function regression(xs, ys, model = 'linear') {
     populationStdDevX: x.populationStdDev, sampleStdDevX: x.sampleStdDev,
     populationStdDevY: y.populationStdDev, sampleStdDevY: y.sampleStdDev,
   };
+  if (model === 'quadratic') Object.assign(fit, {
+    sumXXX: sum(xs.map(value => finiteResult(value ** 3))),
+    sumXXY: sum(xs.map((value,i) => finiteResult(value * value * ys[i]))),
+    sumXXXX: sum(xs.map(value => finiteResult(value ** 4))),
+  });
+  if (summaryOnly) return fit;
   if (model !== 'quadratic') {
     if (['logarithmic', 'power'].includes(model) && xs.some(value => value <= 0)) throw new Error('This model requires positive X values.');
     if (['exponential', 'power'].includes(model) && ys.some(value => value <= 0)) throw new Error('This model requires positive Y values.');
@@ -149,11 +155,7 @@ export function regression(xs, ys, model = 'linear') {
   const C = finiteResult((coefficients[2] * scaleY / scaleX) / scaleX);
   const B = finiteResult(coefficients[1] * scaleY / scaleX - 2 * C * x.mean);
   const A = finiteResult(y.mean + coefficients[0] * scaleY - x.mean * (B + C * x.mean));
-  return { ...fit, A, B, C, correlation: null, rSquared: null, originX: x.mean, originY: y.mean, scaleX, scaleY, coefficients,
-    sumXXX: sum(xs.map(value => finiteResult(value ** 3))),
-    sumXXY: sum(xs.map((value, i) => finiteResult(value * value * ys[i]))),
-    sumXXXX: sum(xs.map(value => finiteResult(value ** 4))),
-  };
+  return { ...fit, A, B, C, correlation: null, rSquared: null, originX: x.mean, originY: y.mean, scaleX, scaleY, coefficients };
 }
 
 /** Predict y, or return all real x predictions (zero, one, or two). */

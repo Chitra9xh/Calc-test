@@ -89,6 +89,8 @@ test('six regressions recover known models, full summaries, and forward/inverse 
 });
 
 test('regression handles model domains, constant/singular data, and offset quadratic predictions', () => {
+  assert.equal(regression([2],[3],'linear',{summaryOnly:true}).sumXY,6);
+  assert.equal(regression([2,2],[3,4],'linear',{summaryOnly:true}).meanX,2);
   for (const [model,x,y] of [['logarithmic',[0,1],[1,2]],['power',[1,2],[0,2]],['exponential',[1,2],[-1,2]],['inverse',[0,1],[1,2]],['quadratic',[1,1,2],[1,2,3]]]) {
     assert.throws(() => regression(x,y,model));
   }
