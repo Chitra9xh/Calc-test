@@ -1,18 +1,132 @@
 # 100MS Scientific Calculator
 
-A scientific calculator website with an original interface inspired by the familiar fx-100MS workflow. It combines an editable scientific keypad, complex arithmetic, statistics, equations, number-base conversion, and numerical calculus in a responsive light or dark workspace.
+**[Open the website](https://chitra9xh.github.io/Calc-test/)** · [Deployment status](https://github.com/Chitra9xh/Calc-test/actions)
 
-This is an independent project, not an official Casio product or an exact emulator of its hardware, firmware, key sequences, or numerical behavior.
+An independent scientific calculator inspired by the fx-100MS, with an editable keypad, keyboard support, responsive light/dark layouts, and calculations performed entirely in your browser. This is not an official Casio product or an exact recreation of its firmware, physical keys, or numerical behavior. Battery, case, dimensions, and warranty specifications do not apply to the website.
 
-## Website
+## Software checklist
 
-Configured GitHub Pages endpoint: **[https://chitra9xh.github.io/Calc-test/](https://chitra9xh.github.io/Calc-test/)**.
+| Area | Implemented capabilities |
+| --- | --- |
+| Scientific | Arithmetic, reciprocals, powers/roots, factorials, absolute value, trig/inverse trig, hyperbolic/inverse hyperbolic functions, logs to any valid base, exponentials, π/e, nPr/nCr, random values, bounded summation, contextual percentages, fractions, Rnd, DMS, and coordinate conversion. |
+| Complex | Rectangular and polar input/output; arithmetic, principal powers/roots/logs, conjugate, magnitude, argument, and component display. |
+| CALC / SOLVE | Repeated variable substitution, assignments and colon statements; a numerical equation solver with a selectable unknown and initial guess. |
+| Statistics | Frequency records and editing; complete SD summaries; six regression models, paired summaries, forward/inverse predictions, and normal-distribution t/P/Q/R. |
+| Equations | Quadratic/cubic roots, including complex roots; two/three-variable simultaneous systems; real/imaginary root display. |
+| BASE-N | Signed DEC/BIN/OCT/HEX conversion, mixed-base arithmetic, and/or/xor/xnor/Not/Neg, fractional truncation, and replay. |
+| Calculus | Numerical derivatives and definite integrals, automatic or explicit step/partition parameters, in the panel or inside expressions. |
+| Display | DEG/RAD/GRAD and inline units; Auto/FIX/SCI/Norm 1/Norm 2; engineering shifts and nine SI prefixes; mixed/improper fractions, regional decimals, grouping, and contrast. |
+| Memory / workflow | A–F/M/X/Y registers, Ans, M+/M−/MR/MC, CALC, history/replay copy, insert/overwrite editing, CLR choices, OFF/ON, and optional Classic limits. |
 
-The deployment workflow publishes the validated website after changes reach `main`. Its **Deploy GitHub Pages** step reports the published URL, and **Verify the public website** checks that URL and the calculator in a real browser. Check the latest [workflow run](https://github.com/Chitra9xh/Calc-test/actions) for publication status. Visitors need only a browser; no installation or local server is required.
+Matrices, vectors/dot products, scientific-constant and metric-conversion catalogs, graphing, and programmable control flow are outside this project's scope.
 
-## Run locally
+## Enter calculations
 
-Use **Node.js 22 or newer** and npm.
+Type an expression, then press **Enter** or **=**. Functions use parentheses and comma-separated arguments in Dot mode. In Comma mode, use a decimal comma and semicolons between arguments: `1,5+2,25` and `log(8;2)`. Statistical datasets always use dot decimals and semicolon frequencies, regardless of display locale.
+
+| Expression or action | Result / behavior |
+| --- | --- |
+| `sin(30)` in DEG; `sin(pi/6)` in RAD | `0.5` |
+| `log(8,2)`; `root(-32,5)`; `nCr(5,2)` | `3`; `-2`; `10` |
+| `2 1/3+1/6`, then S⇔D | `5/2`, or `2 1/2` with Mixed fraction display |
+| `200*10%`; `200+10%`; `200-10%` | `20`; `220`; `180` |
+| `percent(20,80)` | `25` — ratio expressed as a percentage |
+| `rnd(1/3)*3` with FIX 2 | `0.99`; Rnd rounds the value using the selected precision |
+| `sum(x^2,1,3)` | `14`; X is local to the summand |
+| `dms(30,15,0)` in DEG; `30°15′0″` | `30.25`; use **DMS ⇔ decimal** to change the result display |
+| `sin(30°)`; `sin((pi/6)r)` | `0.5` in any selected angle unit |
+| `sin(100g)` | `1` in any selected angle unit |
+| `Pol(3,4)` in DEG | Returns `5`; stores radius in E and angle ≈ `53.1301023542` in F |
+| `Rec(5,0)` in DEG | Returns `5`; stores rectangular coordinates E = `5`, F = `0` |
+| `(2+6i)/(2i)` in Complex | `3 − i` |
+| `sqrt(2)∠45` or `polar(sqrt(2),45)` in Complex/DEG | `1 + i` |
+| `A=2:A*3` | Press equals twice to see `2`, then `6` |
+
+Use **More functions** for scientific, coordinate, DMS, summation, calculus, angle-suffix, and statement controls. The **Equation =** insertion button enters a literal equals sign for SOLVE; the keyboard's `=` remains a calculation shortcut. `pi`/`π` is pi and lowercase `e` is Euler's constant. Uppercase `E` is a register: write `2*E` explicitly, because `2E3` means scientific notation, `2000`.
+
+Powers associate right to left (`2^3^2 = 512`) and precede unary minus (`-2^2 = -4`). Implied multiplication binds more tightly than explicit multiplication/division (`6/2(1+2) = 1`). Use parentheses for other grouping. Functions that need real arguments reject complex values; complex square roots, logarithms, and noninteger powers use principal values.
+
+### Display and keyboard
+
+Open **Display, memory & reset settings** for FIX 0–9 places, SCI 1–10 significant digits, fraction/complex formats, regional formatting, digit grouping, contrast, and engineering symbols. Auto normally displays up to 12 significant digits. Norm 1 and Norm 2 use 10 significant digits, switch to exponent notation at magnitude ≥ 10¹⁰, and use lower thresholds of 10⁻² and 10⁻⁹ respectively.
+
+**ENG / ← ENG** shift the exponent in steps of three. SI mode supports `f`, `p`, `n`, `μ`, `m`, `k`, `M`, `G`, and `T`, using numeric exponents outside that range. With SI mode enabled, `2M` means two million; write `2*M` to multiply memory M. **Re ⇔ Im** switches the displayed components without changing the selected rectangular/polar format; in polar display the components are magnitude and angle. Equation roots have their own component toggle.
+
+| Control | Behavior |
+| --- | --- |
+| Enter / `=` | Calculate, or advance to the next colon statement. BASE advances with its submit button. |
+| Escape / AC | Clear the current expression/result, retaining memories and history. |
+| Backspace / DEL; Left / Right | Edit at the cursor. **INS / OVR** selects insertion or overwrite. |
+| Up / Down in the expression | Recall previous/later history entries. |
+| SHIFT | Activate the alternate function printed above a key. |
+| Tab / Shift+Tab; arrows on mode tabs | Navigate controls; Home/End select the first/last mode tab. |
+
+After a result, a number starts a new expression and an operator continues from Ans. Move the cursor to edit the previous expression instead.
+
+## CALC, SOLVE, and memories
+
+**Variable memories** exposes all nine registers: A, B, C, D, E, F, M, X, Y. Save an entered value, **STO answer**, or **RCL into expression**. The X register and the `x` field refer to the same value. M+/M− add/subtract the current result; MR recalls M and MC clears it. Ans keeps the full numeric answer rather than its rounded display.
+
+For **CALC**, enter a formula such as `A*X+B`, click CALC, fill the prompted variables, and submit. Keep the dialog open to change values and repeat. Assignments such as `A=2` update registers; colon-separated formulas execute in order. A new operation, mode change, or OFF clears the temporary CALC workflow.
+
+For **SOLVE**, enter `X^2=2` using the Equation = button (or paste it), click SOLVE, choose X and an initial guess of `1`, then submit. The result is approximately `1.41421356237`, with a residual and iteration count. An expression without `=` is treated as equal to zero. SOLVE finds one real root near the guess, not every root; a different guess may find another root or fail. It excludes calculus, Pol/Rec, and colon statements. Classic Complex mode restricts user inputs to A/B/C/M; coordinate conversions explicitly overwrite E/F. Entering regression or changing its model clears A–F/X/Y.
+
+**CLR Scl** clears statistical data; **CLR Mode** resets setup; **CLR All** clears the workspace and memories. **OFF/ON** retains numeric memories, Ans, and settings. Automatic OFF follows six minutes without a key press or pointer click.
+
+## Statistics, equations, BASE-N, and calculus
+
+### SD / REG
+
+Separate records with commas, spaces, or newlines. `5;3,9` means three observations of 5 and one of 9: n = 4, mean = 6. Frequencies must be positive whole numbers; the expanded dataset is capped at **5,000 observations**. For regression, enter matching X/Y records with the same frequency for each pair. The record editor supports viewing, previous/next, update, add, and delete; invalid edits leave data intact.
+
+SD reports n, Σx, Σx², mean, population/sample deviation, median, minimum, and maximum. REG reports paired sums, both means/deviations, coefficients, predictions, and correlation/R² for non-quadratic models; quadratic adds C, Σx³, Σx²y, and Σx⁴. Summaries describe original observations; correlations for transformed models describe their linearized fit.
+
+| Model | Formula | Input requirements |
+| --- | --- | --- |
+| Linear | y = A + Bx | Two or more pairs with differing X |
+| Logarithmic | y = A + B ln(x) | X > 0 |
+| Exponential | y = A exp(Bx) | Y > 0 |
+| Power | y = A xᴮ | X > 0 and Y > 0 |
+| Inverse | y = A + B/x | X ≠ 0 |
+| Quadratic | y = A + Bx + Cx² | At least three distinct X values |
+
+Choose **Predict ŷ from x** or **Predict x̂ from y**; quadratic inverse prediction can return two real roots. Sample deviation is undefined for one observation, correlation for constant Y is undefined, and degenerate fits show an error.
+
+**Normal distribution** accepts t directly or standardizes an observation using the SD data: t = (x − mean)/population deviation. P is the left-tail probability, Q the signed area from zero to t, and R the right tail; P + R = 1. Q is negative for negative t. Zero population deviation prevents standardization. For example, P(−0.28) ≈ `0.389738752444`.
+
+### EQN and BASE
+
+EQN accepts real coefficients (including expressions such as `sqrt(2)`) for quadratic/cubic equations and two/three-unknown linear systems. Polynomial roots may be complex. Zero leading coefficients reduce the degree; singular or unresolved systems show an explanation.
+
+BASE supports arithmetic and `and`, `or`, `xor`, `xnor`, `Not`, `Neg`. Prefix a number with `d`, `h`, `b`, or `o` to mix bases: in DEC, `hF and b1010` gives `10`. Use lowercase `d`/`b` for prefixes; uppercase D/B remain hexadecimal digits. Fractional input and division truncate toward zero. Invalid digits, division by zero, and arithmetic overflow are errors.
+
+| Base | Signed width | Decimal range |
+| --- | --- | --- |
+| BIN | 10 bits | −512 to 511 |
+| OCT | 30 bits | −536,870,912 to 536,870,911 |
+| DEC / HEX | 32 bits | −2,147,483,648 to 2,147,483,647 |
+
+Negative BIN/OCT/HEX outputs use two's complement: DEC `-1` produces BIN `1111111111` and HEX `FFFFFFFF`. A valid result can show **Overflow** in a narrower output. The selected input/output base must contain the final value. Angle/display settings are locked while BASE is active.
+
+### Numerical calculus
+
+Use the Calculus panel or `diff(x^2,3)` / `integral(x^2,0,3)`, giving approximately `6` / `9`. An optional positive derivative step gives a central difference: `diff(x^3,2,0.5) = 12.25`. Integration's optional integer n from 1–9 uses composite Simpson integration with 2ⁿ partitions: `integral(x^2,0,3,5) = 9`. Omitting parameters selects automatic refinement. `d/dx(...)` and `∫(...)` are accepted aliases.
+
+Functions must be finite, real, and sufficiently smooth near the point or across finite bounds. The current angle unit applies; choose RAD for ordinary radian-based trig derivatives. Singularities, discontinuities, rapid oscillations, cancellation, and poor conditioning can reduce accuracy or prevent convergence. Results are numerical approximations, not symbolic solutions or proofs.
+
+## Precision, limits, and saved data
+
+- Ordinary calculations and numeric memories use IEEE-754 double precision. S⇔D can display exact rational results for supported literal arithmetic, bounded to 4,096 numerator/denominator digits. Expressions involving numeric memories or unsupported exact operations fall back to a rational approximation with denominator ≤ 1,000,000 when one is available; this is not a symbolic algebra system.
+- The expression field allows 1,000 characters; the shared parser additionally bounds input to 4,096 characters, 768 tokens, and 96 nesting levels. Factorials accept integers 0–170; combinatoric work is bounded. DMS display supports magnitudes below ten million degrees.
+- Nested summations share **10,000 iterations**. Formula/calculus evaluation shares a **50,000-work-unit budget** and allows eight nested calculus levels; automatic integration also limits sampling/subdivision. SOLVE allows 80 Newton iterations with bounded damping trials.
+- **Classic limits** enables a 79-step website key model, a warning at 73, a compact formula viewport, and a 10-significant-digit normal display. Its replay buffer budgets approximately 150 modeled steps, including per-entry overhead. These counts model website tokens, not undocumented firmware bytes; FIX/SCI retain their explicit settings.
+- History keeps up to **50 COMP, CMPLX, and BASE entries** outside Classic limits. Recall restores saved inputs/settings; SOLVE entries reopen SOLVE. Replay Copy joins the selected and newer same-mode entries with colons, using the recalled context. Other tool panels do not add history.
+
+`localStorage` retains history, memories, Ans, settings, and the current expression/result on this browser. Data is not synchronized between devices. No calculation backend, account requirement, or analytics is added by this project. When storage is blocked, calculations remain available for the session. Use history's bin/Export controls or CLR All to manage saved data.
+
+## Run, test, and build
+
+Use **Node.js 22+** and npm. The application, local server, numerical tests, and build have no third-party runtime dependencies.
 
 ```sh
 git clone https://github.com/Chitra9xh/Calc-test.git
@@ -20,195 +134,44 @@ cd Calc-test
 npm start
 ```
 
-Open **http://localhost:4173**. The development server binds to the loopback interface. `npm run dev` starts the same server; set `PORT` to use another port.
-
-The application, local server, numerical tests, and static build have no third-party runtime dependencies. Install npm dependencies only for the optional Playwright browser checks below. Serve the project over HTTP: a `file:` URL does not reliably load JavaScript modules.
-
-## What is included
-
-| Workspace | Features |
-| --- | --- |
-| **Scientific** | Arithmetic, parentheses, powers, square/cube/nth roots, logarithms, exponentials, trigonometric and inverse functions, hyperbolic functions, factorials, combinations, permutations, percentages, and constants. |
-| **Complex** | Rectangular arithmetic with `i`; powers, square roots, logarithms, exponentials, magnitude, argument, conjugation, real/imaginary components, and polar input. |
-| **Statistics** | Count, sum, sum of squares, mean, median, minimum/maximum, population and sample standard deviations, and linear regression with intercept, slope, correlation, and R². |
-| **Equations** | Quadratic and cubic roots, including complex roots, and simultaneous linear systems with two or three unknowns. Zero leading coefficients reduce polynomial degree. |
-| **Base-N** | Exact signed integer conversion between binary, octal, decimal, and hexadecimal using `BigInt`. |
-| **Calculus** | Approximate real derivatives at a point and definite integrals over finite intervals. |
-
-The workspace provides DEG/RAD/GRAD angle modes, automatic/scientific/engineering display, decimal-to-fraction display, answer recall, independent memory, a configurable `x`, alternate functions with SHIFT, copy-result support, a quick guide, and keyboard controls.
-
-### Scientific examples
-
-Enter an expression and press **Enter** or **=**. Functions need parentheses; two-argument functions use a comma.
-
-| Expression | Setting | Result |
-| --- | --- | --- |
-| `2 + 3 * 4` | Any angle mode | `14` |
-| `sin(30)` | DEG | `0.5` |
-| `sin(pi/6)` | RAD | `0.5` |
-| `sin(100)` | GRAD | `1` |
-| `asin(0.5)` | DEG | `30` |
-| `log(1000)` | Any angle mode | `3` |
-| `root(-32,5)` | Scientific | `-2` |
-| `nCr(5,2)` or `5 nCr 2` | Scientific | `10` |
-| `5!` | Scientific | `120` |
-| `2/3 + 1/5` | Press S⇔D after evaluating | `13/15` |
-| `(2+6i)/(2i)` | Complex | `3 − i` |
-| `polar(sqrt(2),45)` | Complex, DEG | `1 + i` |
-
-Use `pi` or `π` for pi and `e` for Euler's number. Scientific notation such as `1.2e-3` is accepted. The ×10ˣ key inserts `*10^`; enter the exponent afterward. Set `x` under **More functions** before evaluating an expression such as `x^2 + 2x + 1`.
-
-### Keyboard and memory
-
-| Control | Behavior |
-| --- | --- |
-| Enter or `=` | Evaluate the current scientific or complex expression. |
-| Escape | Clear the expression and display. Memory, Ans, and history remain available. |
-| Backspace | Delete the preceding character or current selection. |
-| Up / Down in the expression | Recall earlier / later history entries. |
-| Left / Right on a mode tab | Move between modes. Home and End select the first and last modes. |
-| Tab / Shift+Tab | Move between controls. |
-| SHIFT | Use the alternate function printed above an applicable key. |
-| Ans | Insert the last successful scientific or complex answer. |
-| M+ / SHIFT then M+ | Add the current answer to memory / subtract it from memory. |
-| MR / MC | Insert the stored memory value / clear memory. |
-
-After a successful calculation, typing a new number starts another expression; entering an operator continues from `Ans`. Move the caret or select text to edit the previous expression.
-
-## Mathematical conventions
-
-The parser uses conventions that can differ from a physical calculator:
-
-- Powers associate **right to left**: `2^3^2` means `2^(3^2)` and gives `512`.
-- Powers precede a leading minus: `-2^2` gives `-4`; `(-2)^2` gives `4`.
-- Multiplication, division, and implicit multiplication have equal priority and run **left to right**. `6/2(1+2)` gives `9`. Use parentheses when grouping might be ambiguous.
-- A postfix percentage means division by 100. `200 * 10%` gives `20`; `200 + 10%` gives `200.1`. There are no contextual retail-calculator percentage rules.
-- `root(value, degree)` supports real odd roots of negative values. A fractional power of a negative number otherwise requires Complex mode.
-- Division by zero, `0^0`, negative/noninteger factorials, invalid domains, unmatched parentheses, and unsupported nonfinite results produce errors.
-- DEG/RAD/GRAD applies to real trigonometric inputs, inverse-trigonometric outputs, and complex arguments/polar angles. Hyperbolic functions have dimensionless arguments.
-- Complex square roots, logarithms, and noninteger powers use principal values. Trigonometric, inverse-trigonometric, hyperbolic, rounding, combinatoric, cube-root, and modulo functions require real arguments.
-- Formatting retains the underlying numeric result in Ans, memory, and history. Fraction display is a **bounded rational approximation**, with a denominator of at most 1,000,000; it is not symbolic algebra.
-
-Calculations generally use JavaScript's IEEE-754 double-precision numbers and display up to 12 significant digits. Rounding, cancellation, and numerical range can affect results. Base-N conversion instead uses exact `BigInt` integers.
-
-## Advanced tools and limits
-
-### Statistics
-
-Separate observations with commas, spaces, newlines, or semicolons. Regression accepts matching lists of X and Y values. Population deviation divides by `n`; sample deviation divides by `n − 1` and is undefined for one observation. Regression needs at least two pairs and two different X values. Correlation and R² are undefined when Y has no variation.
-
-Each dataset is limited to **5,000 observations**. Regression supports a straight line only; logarithmic, exponential, power, inverse, and quadratic regression are not implemented.
-
-### Equations
-
-Enter real coefficients for `ax² + bx + c = 0`, `ax³ + bx² + cx + d = 0`, or a two/three-variable simultaneous system. Fields accept expressions such as `sqrt(2)`. Polynomial roots are approximate, may be complex, and include repeated roots. Constant equations and systems without a reliable unique solution show an explanation.
-
-Near-singular systems, nearly repeated roots, and extreme coefficient scales can be poorly conditioned. The solver rejects some inputs it cannot resolve reliably; it does not provide symbolic solutions or arbitrary precision.
-
-### Base-N
-
-Enter up to **256 digits** in the selected base, optionally preceded by a sign. Use digits without prefixes such as `0x` or `0b`. Fractions and invalid digits are rejected. Negative values use a leading minus sign rather than fixed-width two's-complement representation. This tool converts integers; hardware BASE-mode logical and bitwise operations are not implemented.
-
-### Calculus
-
-Enter a real expression in `x`, an evaluation point or finite bounds, and the operation. The derivative of `x^2` at `x = 3` is approximately `6`; its integral from `0` to `3` is approximately `9`.
-
-These methods assume a sufficiently smooth, finite real function around the point or across the interval. Calculus uses the selected angle unit shown in its panel. Choose RAD for the usual radian-based trigonometric derivatives.
-
-Differentiation uses bounded central-difference refinement. Integration uses adaptive sampling, limited to **50,000 function evaluations** and bounded subdivision depth. A result is not proof of convergence: singularities, discontinuities, high-frequency oscillations, cancellation, and extreme scales may cause errors or reduce accuracy. Infinite bounds and complex calculus are not supported.
-
-### Scope
-
-The site implements useful fx-100MS-inspired workflows through its own interface. It does not recreate every hardware mode, all nine hardware variable registers, physical-key sequences, hardware display settings, or the firmware's exact rounding/range rules. Matrices, vectors, scientific-constant catalogs, and unit conversions are not included.
-
-The expression field accepts 1,000 characters. The reusable parser separately enforces 4,096 characters, 768 tokens, and a nesting depth of 96. Factorials are limited to integers from 0 through 170, and combinatoric calculations have a finite work limit.
-
-## History and privacy
-
-The last **50 scientific or complex calculations** are saved in this browser's `localStorage`, along with the expression, Ans, memory, `x`, and settings. Advanced-tool results are not added to history. Click an entry to recall its expression, result, mode, and angle unit; clear history with the bin button or use **Export** to download a text copy.
-
-Calculations run in the browser, with no calculation backend, account requirement, or analytics added by this project. Data is not synchronized across devices or browsers. If storage is blocked, the calculator remains usable for the session. Clearing history does not clear memory or Ans; use MC for memory, and clear this site's browser data to remove the complete saved workspace.
-
-## Test and build
-
-Run the numerical and parser tests:
+Open **http://localhost:4173**. `npm run dev` is equivalent; `PORT` selects another port. The server binds to loopback. Use HTTP rather than `file:` so browser modules load correctly.
 
 ```sh
 npm test
-```
-
-Create a deployment directory:
-
-```sh
 npm run build
 ```
 
-The build copies `index.html`, `styles.css`, `favicon.svg`, and `src/` into **`dist/`**. Deploy that directory to a static web host. It needs no Node server or production npm dependencies. Relative asset paths support hosting under a subdirectory.
-
-For browser interaction checks, install the pinned test dependency and Chromium:
+The current suite has **43 numerical/parser test groups and 15 browser check groups**, plus built/live hosting checks. Browser checks use the pinned Playwright test dependency:
 
 ```sh
-npm install
+npm ci
 npx playwright install chromium
 npm run test:browser
-```
-
-The browser runner starts and stops its own local server on port 4175. Linux environments missing Chromium system libraries may need `npx playwright install --with-deps chromium` instead. To use an existing compatible Chromium executable, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to its absolute path:
-
-```sh
-PLAYWRIGHT_CHROMIUM_EXECUTABLE=/absolute/path/to/chromium npm run test:browser
-```
-
-Browser tests exercise the rendered interface and save screenshots in `test-results/`; the numerical suite checks independent expected values and failure cases.
-
-Check the built website under the same subdirectory layout used by GitHub Pages:
-
-```sh
 npm run build
 npm run test:hosting
-```
-
-Check a published website instead:
-
-```sh
 TEST_SITE_URL=https://chitra9xh.github.io/Calc-test/ npm run test:live
 ```
 
-Both hosting commands use `tests/hosting.mjs`. The default check serves `dist/` under `/Calc-test/`; `TEST_SITE_URL` selects a deployed URL. These checks cover the published assets, calculation behavior, and mobile layout.
+On Linux, use `npx playwright install --with-deps chromium` if system libraries are missing. To use an existing compatible browser, run `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/absolute/path/to/chromium npm run test:browser`. The browser runner manages its server on port 4175 and writes screenshots to `test-results/`. Hosting checks serve `dist/` under `/Calc-test/`, or verify the specified published HTTPS URL.
 
-The GitHub Actions workflow runs `npm ci`, `npm test`, `npm run build`, and Chromium browser/hosting checks for pushes to `main`/`feat/**` and pull requests targeting `main`. It installs Chromium with its system dependencies and uploads available screenshots as `calculator-browser-screenshots`, retained for seven days, even when an earlier step fails.
+The build copies the interface and `src/` into **`dist/`**, suitable for any static host without Node or production npm packages. Relative asset URLs support subdirectory hosting. `deployment.json` records the built commit and SHA-256 asset hashes so live verification can distinguish the intended release from cached content.
 
-## Publish with GitHub Pages
+## GitHub Pages deployment
 
-### Automatic deployment
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) validates pushes to `main`/`feat/**` and PRs targeting `main`: `npm ci`, numerical tests, build, Chromium interactions, and production-path checks. Only validated `main` builds publish to the `github-pages` environment, followed by live HTTPS/browser verification. Branch/PR runs do not publish. Validation and live screenshots are retained for seven days.
 
-The workflow uploads the validated `dist/` directory and deploys it to the `github-pages` environment **only for `main`**. Pull requests and feature-branch pushes run checks without publishing. The deployment job waits for all validation to succeed, then verifies the live HTTPS site with a browser. Its screenshots are available as `calculator-live-screenshots` for seven days.
+Validation has read-only repository access. Deployment additionally uses `pages: write` and `id-token: write` with the built-in GitHub token; it needs no separate password or personal token. Deployments are serialized and are not canceled by newer pushes. The workflow does not merge PRs. To redeploy, run **Actions → Calculator checks and deployment → Run workflow** on `main`; roll back through a revert PR and the same deployment process.
 
-Validation has read-only repository permissions. The deployment job additionally receives `pages: write` and `id-token: write` for GitHub's Pages deployment API and source verification. It uses the built-in `GITHUB_TOKEN`; no deployment password or personal token is needed after Pages is configured. Deployments are serialized, and newer pushes do not cancel one in progress. The workflow does not merge pull requests.
+For a fork or new repository, an administrator first selects **Settings → Pages → Build and deployment → Source → GitHub Actions**, then runs the workflow on `main`. The workflow configures an existing Pages site and does not enable a new site automatically. If configuration fails, check that setting, Pages access, and environment protection rules. See GitHub's [publishing-source setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) and [custom workflow requirements](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-To redeploy the current version, open **Actions → Calculator checks and deployment → Run workflow**, select `main`, and run it. To roll back application changes, revert the relevant change through a PR and merge it; the same validated deployment process publishes the reverted version.
+## Code and reference
 
-### First-time setup for a fork or another repository
-
-1. Open **Settings → Pages** in that repository with an admin or maintainer account.
-2. Under **Build and deployment → Source**, select **GitHub Actions**.
-3. Merge the deployment workflow into the default branch, or run it manually on `main`.
-4. Open the URL reported by the successful deployment. For a fork, the account name and possibly repository name in the URL will differ.
-
-The workflow configures an existing Pages site. It deliberately leaves automatic site enablement disabled: GitHub's normal workflow token cannot grant the administrative permissions needed to enable a new Pages site. If **Configure existing GitHub Pages site** fails, check the source setting above and the repository's Pages access before rerunning. Existing environment protection rules still apply. See GitHub's [publishing-source documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) and [custom workflow requirements](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
-
-## Project layout
-
-| Path | Purpose |
+| Path | Responsibility |
 | --- | --- |
-| `index.html`, `styles.css`, `favicon.svg` | Interface, responsive styling, and original project mark. |
-| `src/app.js` | Interface state, keypad, history, memory, forms, and persistence. |
-| `src/engine.js` | Bounded tokenizer/parser, scientific/complex arithmetic, and formatting. No `eval` or dynamic JavaScript execution. |
-| `src/advanced.js` | Statistics, regression, integer conversion, equations, and calculus. |
-| `tests/` | Numerical, parser, browser-interaction, and built/live hosting checks. |
-| `scripts/` | Dependency-free local HTTP server and static build. |
-| `.github/workflows/ci.yml` | Validation on branches/PRs and tested deployment of `main` to GitHub Pages. |
+| `index.html`, `styles.css`, `favicon.svg` | Interface, responsive styling, and original project mark |
+| `src/app.js` | Controls, state, forms, memory, history, and persistence |
+| `src/engine.js` | Bounded scientific/complex/rational parser and formatting; no `eval` |
+| `src/advanced.js` | Statistics, BASE, equations, calculus, statements, and SOLVE |
+| `tests/`, `scripts/` | Numerical/browser/hosting checks, local server, and static build |
 
-## Reference
-
-The [official Casio fx-100MS / fx-570MS / fx-991MS manual](https://support.casio.com/global/en/calc/manual/fx-100MS_570MS_991MS_en/) provides context for the calculator family. This README defines this website's supported behavior; consult the original manual for the physical calculator.
+The [official Casio calculator manual](https://support.casio.com/global/en/calc/manual/fx-100MS_570MS_991MS_en/) supplies reference formulas and worked examples. This README describes this website's behavior; consult the manual for the physical calculator.

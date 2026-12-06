@@ -624,8 +624,16 @@ export function formatNumber(value, options = {}) {
   return `${re} ${value.im < 0 ? '−' : '+'} ${im}i`;
 }
 
-/** Return a close bounded rational approximation, or null when none is suitable. */
+/** Reformat exact fraction text, or approximate a number within the denominator bound. */
 export function toFraction(value, maxDenominator = 1000000, options = {}) {
+  if (typeof value === 'string') {
+    const parts = value.length <= 8195 && value.match(/^(-)?(?:(\d+) )?(\d+)(?:\/(\d+))?$/);
+    if (!parts || parts[2] && !parts[4]) return null;
+    try {
+      const denominator = BigInt(parts[4] || 1);
+      return fractionText(rational((BigInt(parts[2] || 0) * denominator + BigInt(parts[3])) * (parts[1] ? -1n : 1n), denominator), options);
+    } catch { return null; }
+  }
   if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isSafeInteger(maxDenominator) || maxDenominator < 1) return null;
   if (value === 0) return '0';
   const sign = value < 0 ? '-' : '', target = Math.abs(value);
