@@ -1,5 +1,5 @@
 import { evaluate, evaluateFraction, formatNumber, formatDMS, toFraction, countSteps } from './engine.js';
-import { parseDataset, parseDataRecords, statistics, regression, regressionPredict, normalDistribution, normalizedVariate, convertBase, solvePolynomial, solveLinearSystem, derivative, integrate, evaluateFormula, evaluateStatements, expressionVariables, solveExpression } from './advanced.js';
+import { parseDataset, parseDataRecords, statistics, regression, regressionPredict, normalDistribution, normalizedVariate, convertBase, solvePolynomial, solveLinearSystem, evaluateFormula, evaluateStatements, expressionVariables, solveExpression } from './advanced.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -61,6 +61,7 @@ function toast(message) {
 }
 
 function formatOptions(notation = state.notation) {
+  if (state.classic && notation === 'auto') notation = 'norm1';
   return { notation, precision: notation === 'sci' ? state.precision : state.classic || notation.startsWith('norm') ? 10 : 12,
     digits:state.digits, engineeringSymbols:state.engineeringSymbols, decimalComma:state.decimalComma,
     grouping:state.grouping, fractionFormat:state.fractionFormat, complexFormat:'rectangular', angle:state.angle };
@@ -68,7 +69,7 @@ function formatOptions(notation = state.notation) {
 }
 function formatted(value, notation = state.notation) { return formatNumber(value, formatOptions(notation)); }
 function valueInput(value) { const text = typeof value === 'number' ? String(value) : `(${value.re}+(${value.im})i)`; return state.decimalComma ? text.replace(/\./g, ',') : text; }
-function clearFlow() { sequence = null; sequenceIndex = 0; calcFormula = null; $('#coordinate-result').hidden = true; }
+function clearFlow() { sequence = null; sequenceIndex = 0; calcFormula = null; state.justEvaluated = false; $('#coordinate-result').hidden = true; }
 function setRegister(name, value) {
   state.registers[name] = cloneValue(value);
   if (name === 'M') state.memory = cloneValue(value);
@@ -124,10 +125,11 @@ function displayValue(status) {
   let output = formatNumber(state.value,{...formatOptions(),engineeringShift:state.engineeringShift,complexFormat:state.mode === 'complex' ? state.complexFormat : 'rectangular'});
   if (fraction && typeof state.value === 'number') output = exactFraction || toFraction(state.value, 1000000, { mixed: state.fractionFormat === 'mixed' }) || output;
   if (dmsDisplay && typeof state.value === 'number') output = formatDMS(state.value, { angle: state.angle });
-  if (component && typeof state.value !== 'number') {
-    const polar = state.complexFormat === 'polar';
-    output = polar ? `${formatted(evaluate('arg(z)', { angle: state.angle, complex: true, variables: { z: state.value } }))} ∠` : `${formatted(state.value.im)}i`;
+  if (component) {
+    const z = typeof state.value === 'number' ? {re:state.value,im:0} : state.value, second = component === 'second', polar = state.complexFormat === 'polar';
+    output = polar ? formatted(second ? (z.re || z.im ? evaluate('arg(z)',{angle:state.angle,complex:true,variables:{z}}) : 0) : Math.hypot(z.re,z.im)) + (second ? ' ∠' : '') : formatted(second ? z.im : z.re) + (second ? 'i' : '');
   }
+  $('#component-flag').hidden = state.mode !== 'complex' && typeof state.value === 'number';
   $('#result').textContent = output;
   $('#result').style.fontSize = output.length > 21 ? '23px' : output.length > 15 ? '29px' : '';
   $('#answer-preview').textContent = `Ans = ${formatted(state.ans, 'auto')}`;
@@ -147,7 +149,6 @@ function setAngle(angle) {
     button.classList.toggle('selected', button.dataset.angle === angle);
     button.setAttribute('aria-pressed', String(button.dataset.angle === angle));
   });
-  state.justEvaluated = false;
   if (changed) { $('#calculus-results').replaceChildren(); $('#equation-results').replaceChildren(); $('#calculus-error').hidden = true; $('#equation-error').hidden = true; }
   clearError();
   displayValue(expression.value ? 'Previous result · press Enter with the new angle.' : 'Ready when you are.');
@@ -180,7 +181,6 @@ function setMode(mode) {
     $('#expression-hint').hidden = true;
   }
   clearError();
-  if (changed) state.justEvaluated = false;
   displayValue(changed && expression.value ? 'Previous result · press Enter in this mode.' : undefined);
 }
 
@@ -205,7 +205,6 @@ function focusExpression(position = expression.value.length) {
 }
 
 function markEdited() {
-  state.justEvaluated = false;
   fraction = false; dmsDisplay = false; component = false; exactFraction = null; clearFlow();
   historyIndex = -1;
   stepCount();
@@ -217,7 +216,7 @@ function insert(text) {
   let start = expression.selectionStart ?? expression.value.length;
   let end = expression.selectionEnd ?? start;
   if (state.justEvaluated && start === end && end === expression.value.length) {
-    expression.value = /^[+\-*/^!%]/.test(text) ? 'Ans' : '';
+    expression.value = /^[+\-*/^!%²³⁻]/.test(text) ? 'Ans' : '';
     start = end = expression.value.length;
   }
   if (!insertMode && start === end) end = Math.min(expression.value.length, start + text.length);
@@ -265,9 +264,6 @@ function calculate(advance = false) {
     if (coordinate) {
       $('#coordinate-result').hidden = false;
       $('#coordinate-result').textContent = `E = ${formatted(state.registers.E)} · F = ${formatted(state.registers.F)}`;
-    } else if (/\b(?:Pol|Rec)\s*\(/i.test(step.expression)) {
-      $('#coordinate-result').hidden = false;
-      $('#coordinate-result').textContent = `E = ${formatted(state.registers.E)} · F = ${formatted(state.registers.F)}`;
     }
     addHistory({ expression: step.expression, value: cloneValue(step.value), angle: state.angle, mode: state.mode, context: { ...sequence.options, ...(step.context || {}) }, at: new Date().toISOString() });
     persist(); focusExpression(); return step.value;
@@ -278,7 +274,6 @@ function clearExpression() {
   expression.value = '';
   clearFlow(); exactFraction = null; dmsDisplay = false; component = false; stepCount();
   state.value = 0;
-  state.justEvaluated = false;
   fraction = false;
   setShift(false);
   clearError();
@@ -311,8 +306,8 @@ function action(name) {
     if (calculate() === null) return;
     fraction = false;
     if (name === 'dms') { if (typeof state.value !== 'number') { toast('DMS requires a real result.'); return; } dmsDisplay = !dmsDisplay; }
-    else if (name === 'component') { component = !component; if (!component) state.complexFormat = state.complexFormat === 'polar' ? 'polar' : 'real'; }
-    else { state.notation = 'eng'; $('#notation').value = 'eng'; state.engineeringShift += name === 'engineering' ? 1 : -1; dmsDisplay = false; }
+    else if (name === 'component') component = component === 'second' ? 'first' : 'second';
+    else { state.engineeringShift = state.notation === 'eng' ? state.engineeringShift + (name === 'engineering' ? 1 : -1) : 0; state.notation = 'eng'; $('#notation').value = 'eng'; dmsDisplay = false; }
     try { displayValue(); persist(); } catch (error) { dmsDisplay = false; state.engineeringShift = 0; showError(error); }
     return;
   }
@@ -322,7 +317,7 @@ function action(name) {
     try {
       if (name === 'register-recall') insert(register);
       else { const value = name === 'register-store' ? calculate() : evaluateFormula($('#register-value').value, { ...options('', true), complex: true }); if (value !== null) setRegister(register, value); }
-      if (name !== 'register-recall') { clearFlow(); state.justEvaluated = false; exactFraction = null; }
+      if (name !== 'register-recall') { clearFlow(); exactFraction = null; }
       renderRegisters(); displayValue(); persist();
     } catch (error) { showError(error); }
     return;
@@ -340,7 +335,7 @@ function action(name) {
     focusExpression();
     markEdited();
   } else if (name === 'memory-clear') {
-    state.memory = 0; clearFlow(); state.justEvaluated = false; exactFraction = null; renderRegisters();
+    state.memory = 0; clearFlow(); exactFraction = null; renderRegisters();
     if (calculationError) $('#memory-flag').hidden = true;
     else displayValue();
     $('#equation-results').replaceChildren(); $('#calculus-results').replaceChildren();
@@ -352,7 +347,7 @@ function action(name) {
       try {
         state.memory = evaluate(shifted ? 'M-Ans' : 'M+Ans', { memory: state.memory, ans: value, complex: true });
         $('#equation-results').replaceChildren(); $('#calculus-results').replaceChildren();
-        clearFlow(); state.justEvaluated = false; exactFraction = null; renderRegisters(); displayValue(); persist(); toast(`Memory = ${formatted(state.memory, 'auto')}`);
+        clearFlow(); exactFraction = null; renderRegisters(); displayValue(); persist(); toast(`Memory = ${formatted(state.memory, 'auto')}`);
       } catch (error) { showError(error); }
     }
   }
@@ -373,7 +368,7 @@ function recallHistory(index) {
   }
   if (entry.mode === 'base') { $('#base-input').value = entry.expression; $('#base-from').value = entry.base || '10'; baseSequence = null; showBase(convertBase(entry.expression,Number($('#base-from').value))); $('#base-input').focus(); }
   else {
-    expression.value = entry.expression; state.value = cloneValue(entry.value); state.justEvaluated = false;
+    expression.value = entry.expression; state.value = cloneValue(entry.value);
     fraction = false; dmsDisplay = false; component = false; exactFraction = null; clearError();
     displayValue('Recalled result · Enter recalculates with its saved inputs.'); focusExpression(); stepCount();
   }
@@ -545,7 +540,7 @@ $('.workspace-settings').addEventListener('change', event => {
   if (['digits','precision','contrast'].includes(id)) { if (!element.checkValidity() || !element.value) return; state[id] = Number(element.value); }
   else if (['classic','grouping'].includes(id)) state[id] = element.checked;
   else if (id === 'engineering-symbols') state.engineeringSymbols = element.checked;
-  else if (id === 'fraction-format') { state.fractionFormat = element.value; exactFraction = null; }
+  else if (id === 'fraction-format') { state.fractionFormat = element.value; if (exactFraction) exactFraction = toFraction(exactFraction,1000000,{mixed:element.value === 'mixed'}); }
   else if (id === 'complex-format') { state.complexFormat = element.value; component = false; }
   else if (id === 'decimal-style') {
     const comma = element.value === 'comma';
@@ -554,7 +549,8 @@ $('.workspace-settings').addEventListener('change', event => {
     }
     state.decimalComma = comma;
   } else return;
-  sequence = null; state.justEvaluated = false; syncSettings(); if (!calculationError) displayValue(); renderHistory(); persist();
+  if (['digits','precision','engineering-symbols','decimal-style','classic'].includes(id)) clearFlow();
+  syncSettings(); if (!calculationError) displayValue(); renderHistory(); persist();
 });
 $('#clear-workspace').addEventListener('click', () => {
   const kind = $('#clear-kind').value;
@@ -588,7 +584,7 @@ $('#power-dialog').addEventListener('cancel', event => { event.preventDefault();
 for (const event of ['pointerdown','keydown']) document.addEventListener(event,activity,{passive:true});
 $('#history-copy').addEventListener('click', () => {
   const selected = state.history[Math.max(0,historyIndex)]; if (!selected) return;
-  const records = state.history.slice(0,Math.max(0,historyIndex)+1).filter(item => item.mode === selected.mode && (selected.mode !== 'base' || item.base === selected.base)).reverse();
+  const records = state.history.slice(0,Math.max(0,historyIndex)+1).filter(item => item.mode === selected.mode && (selected.mode === 'base' ? item.base === selected.base : item.angle === selected.angle && !!item.context?.decimalComma === !!selected.context?.decimalComma && !!item.context?.engineeringSymbols === !!selected.context?.engineeringSymbols)).reverse();
   const text = records.map(item => item.expression).join(':');
   if (text.length > 1000 || (state.classic && countSteps(text) > 79)) { toast('Selected replay exceeds the input limit. Recall a newer row first.'); return; }
   setMode(selected.mode);
@@ -605,16 +601,15 @@ $('#panel-calculator').addEventListener('click', event => {
   else if (button.dataset.action) action(button.dataset.action);
 });
 $$('[data-angle]').forEach(button => button.addEventListener('click', () => { setAngle(button.dataset.angle); persist(); }));
-$('#notation').addEventListener('change', event => { state.notation = event.target.value; clearFlow(); state.justEvaluated = false; state.engineeringShift = 0; fraction = false; if (!calculationError) displayValue(); renderHistory(); persist(); });
-$('#variable-x').addEventListener('input', () => { clearFlow(); state.justEvaluated = false; try { state.registers.X = cloneValue(readX()); renderRegisters(); } catch { /* Pending input is validated when used. */ } clearError(); displayValue('Previous result · press Enter with the new x.'); persist(); });
+$('#notation').addEventListener('change', event => { state.notation = event.target.value; clearFlow(); state.engineeringShift = 0; fraction = false; if (!calculationError) displayValue(); renderHistory(); persist(); });
+$('#variable-x').addEventListener('input', () => { clearFlow(); try { state.registers.X = cloneValue(readX()); renderRegisters(); } catch { /* Pending input is validated when used. */ } clearError(); displayValue('Previous result · press Enter with the new x.'); persist(); });
 expression.addEventListener('beforeinput', event => {
   if (!insertMode && !state.justEvaluated && event.inputType === 'insertText' && event.data && expression.selectionStart === expression.selectionEnd) expression.setSelectionRange(expression.selectionStart, Math.min(expression.value.length,expression.selectionStart + event.data.length));
   if (!state.justEvaluated || event.inputType !== 'insertText' || !event.data || expression.selectionStart !== expression.selectionEnd || expression.selectionEnd !== expression.value.length) return;
-  expression.value = /^[+\-*/^!%]/.test(event.data) ? 'Ans' : '';
+  expression.value = /^[+\-*/^!%²³⁻]/.test(event.data) ? 'Ans' : '';
   expression.setSelectionRange(expression.value.length, expression.value.length);
 });
 expression.addEventListener('input', markEdited);
-expression.addEventListener('paste', () => { state.justEvaluated = false; });
 expression.addEventListener('keydown', event => {
   if (event.key === 'ArrowUp' && state.history.length) { event.preventDefault(); recallHistory(Math.min(historyIndex + 1, state.history.length - 1)); }
   else if (event.key === 'ArrowDown' && historyIndex > 0) { event.preventDefault(); recallHistory(historyIndex - 1); }

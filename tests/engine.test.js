@@ -237,6 +237,11 @@ test('display formatting suppresses roundoff without erasing small values', () =
 });
 
 test('fractions are bounded and do not turn nonzero small values into zero', () => {
+  assert.deepEqual([
+    toFraction(evaluateFraction('0.1^309'), 1000000, { mixed: true }),
+    toFraction(evaluateFraction('0.1^4095'), 1000000, { mixed: true }),
+    toFraction('-7/3', 1000000, { mixed: true }), toFraction('-2 1/3'),
+  ], [`1/${10n ** 309n}`, `1/${10n ** 4095n}`, '-2 1/3', '-7/3']);
   assert.equal(toFraction(2 / 3 + 1 / 5), '13/15');
   assert.equal(toFraction(.1 + .2), '3/10');
   assert.equal(toFraction(-1.25), '-5/4');

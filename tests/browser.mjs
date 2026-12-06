@@ -47,7 +47,12 @@ try {
   assert.equal(await result(), '9');
   await input.press('Home'); await page.keyboard.type('1'); await input.press('Enter');
   assert.equal(await result(), '19');
-  check('Pointer arithmetic, precedence, keyboard continuation, new entry, and cursor editing');
+  await page.locator('[data-action="clear"]').click(); await key('2'); await key('²');
+  await page.locator('[data-action="shift"]').click(); await key('²'); await key('⁻¹');
+  assert.equal(await input.inputValue(), '2²³⁻¹'); await input.press('Enter'); close(await result(),1/64);
+  await key('²'); assert.equal(await input.inputValue(),'Ans²'); await input.press('Enter'); close(await result(),1/4096);
+  await key('⁻¹'); assert.equal(await input.inputValue(),'Ans⁻¹'); await input.press('Enter'); assert.equal(await result(),'4096');
+  check('Pointer arithmetic, postfix powers, keyboard continuation, new entry, and cursor editing');
 
   await page.locator('[data-action="memory-clear"]').click();
   await calculate('5'); await page.locator('[data-action="memory-add"]').click();
@@ -168,10 +173,17 @@ try {
   await page.locator('#fraction-format').selectOption('mixed'); await calculate('7/3');
   await page.locator('[data-action="fraction"]').click(); assert.equal(await result(), '2 1/3');
   await page.locator('#fraction-format').selectOption('improper');
+  const smallFractionDecimal = await calculate('1/1000001');
+  await page.locator('[data-action="fraction"]').click(); assert.equal(await result(),'1/1000001');
+  for (const format of ['mixed','improper']) {
+    await page.locator('#fraction-format').selectOption(format); assert.equal(await result(),'1/1000001');
+  }
+  await page.locator('[data-action="fraction"]').click(); assert.equal(await result(),smallFractionDecimal);
   for (const [expression, expected] of [['200+10%',220],['200-10%',180],['log(8,2)',3],['sum(x^2,1,3)',14],['dms(30,15,0)',30.25],['6/2(1+2)',1]]) close(await calculate(expression),expected);
   await page.locator('[data-action="dms"]').click(); assert.match(await result(), /°/);
   await page.locator('[data-action="dms"]').click();
   assert.equal(await calculate('Pol(3,4)'), '5'); assert.ok(await page.locator('#coordinate-result').isVisible());
+  close(await calculate('integral(Pol(x,0),1,2,3)'),1.5); assert.ok(await page.locator('#coordinate-result').isHidden());
   assert.equal(await calculate('E'), '5'); close(await calculate('F'),53.1301023542);
   await page.locator('#notation').selectOption('fix'); await page.locator('#digits').fill('2'); await page.locator('#digits').press('Tab');
   assert.equal(await calculate('1/3'), '0.33');
@@ -188,13 +200,18 @@ try {
   await page.locator('#history-list .history-item').filter({hasText:'1,5+2,25'}).first().click(); await input.press('Enter');
   close((await result()).replace(',','.'),3.75); await page.locator('#decimal-style').selectOption('dot');
   await page.locator('#engineering-symbols').check(); assert.match(await calculate('1200'), /^1\.2\s*k$/);
-  await page.locator('#engineering-symbols').uncheck(); await page.locator('#notation').selectOption('eng');
-  await calculate('1200'); const engineering = await result();
+  await page.locator('#engineering-symbols').uncheck(); await page.locator('#notation').selectOption('auto');
+  await calculate('1234'); await page.locator('[data-action="engineering"]').click();
+  const engineering = await result(); assert.equal(engineering,'1.234e+3');
   await page.locator('[data-action="engineering"]').click(); assert.notEqual(await result(),engineering);
   await page.locator('[data-action="engineering-back"]').click(); assert.equal(await result(),engineering);
   await page.locator('#notation').selectOption('auto');
   await mode('complex'); await page.locator('#complex-format').selectOption('polar');
   assert.match(await calculate('1+i'), /∠\s*45°$/);
+  await page.locator('[data-action="component"]').click(); assert.match(await result(),/^45\s*∠$/);
+  assert.equal(await page.locator('#complex-format').inputValue(),'polar');
+  await page.locator('[data-action="component"]').click(); close(await result(),Math.SQRT2);
+  assert.equal(await page.locator('#complex-format').inputValue(),'polar');
   await page.locator('#complex-format').selectOption('real'); assert.equal(await calculate('3+4i'),'3');
   await page.locator('[data-action="component"]').click(); assert.match(await result(),/^4i?$/);
   await page.locator('#complex-format').selectOption('imag'); await mode('scientific');
@@ -290,7 +307,8 @@ try {
   await page.locator('#calculus-kind').selectOption('derivative'); await page.locator('#calculus-a').fill('3'); await page.locator('#calculus-parameter').fill('0.01');
   await page.locator('#calculus-form button[type="submit"]').click(); close(await page.locator('#calculus-results dd').textContent(),6,1e-7);
   await mode('scientific'); close(await calculate('diff(x^2,3,0.01)+integral(x^2,0,3,3)'),15,1e-7);
-  await page.locator('#classic').check(); assert.equal(await calculate('1/3'),'0.3333333333');
+  await page.locator('#notation').selectOption('auto'); await page.locator('#classic').check();
+  assert.equal(await calculate('123456789012'),'1.23456789e+11'); assert.equal(await calculate('1/3'),'0.3333333333');
   await input.fill('1+'.repeat(36)+'1'); assert.match(await page.locator('#step-count').textContent(),/73/);
   assert.equal(await calculate('1+'.repeat(40)+'1'),'Error');
   await page.locator('[data-action="calc"]').click();
