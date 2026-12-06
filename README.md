@@ -1,5 +1,9 @@
 # 100MS Scientific Calculator
 
+[![Download Android app](android/download.svg)](https://github.com/Chitra9xh/Calc-test/releases/latest/download/100MS.apk)
+
+Android 8.0+ with an updated Android System WebView. Download the APK, open it, and follow Android's installation prompt. The calculator works offline from its first launch. New APK releases must use the same signing key and a higher version code so they can update the installed app.
+
 **[Open the website](https://chitra9xh.github.io/Calc-test/)** · [Deployment status](https://github.com/Chitra9xh/Calc-test/actions)
 
 An independent scientific calculator inspired by the fx-100MS, with a physical-style 100MS view, an editable workspace, keyboard support, responsive light/dark layouts, and calculations performed entirely in your browser. This is not an official Casio product. Battery, case, dimensions, and warranty specifications do not apply to the website.
@@ -196,6 +200,33 @@ The build copies the interface, manifest, icons, and `src/` into **`dist/`**, su
 Validation has read-only repository access. Deployment additionally uses `pages: write` and `id-token: write` with the built-in GitHub token; it needs no separate password or personal token. Deployments are serialized and are not canceled by newer pushes. The workflow does not merge PRs. To redeploy, run **Actions → Calculator checks and deployment → Run workflow** on `main`; roll back through a revert PR and the same deployment process.
 
 For a fork or new repository, an administrator first selects **Settings → Pages → Build and deployment → Source → GitHub Actions**, then runs the workflow on `main`. The workflow configures an existing Pages site and does not enable a new site automatically. If configuration fails, check that setting, Pages access, and environment protection rules. See GitHub's [publishing-source setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) and [custom workflow requirements](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+## Android APK build
+
+The Android app bundles the same production website and calculation engine. It works offline from its first launch, uses the physical calculator by default on phones, and retains memories/history in the app's local storage. It requires Android 8.0 or later. The app requests no Android permissions and loads only its bundled files; browser-only downloads such as history export remain available on the website.
+
+The wrapper is one Java Activity using the platform WebView, with no JavaScript-to-native bridge or Android runtime dependencies. A fixed local HTTPS origin supports JavaScript modules while file/content access, remote resources, and mixed content are blocked. The SDK build script checks the release's permissions/debug flag and every bundled asset against `deployment.json`.
+
+Install JDK 17, Android command-line tools, platform `android-36`, and build-tools `36.0.0`; point `ANDROID_HOME` at that SDK. Then run:
+
+```sh
+npm ci
+npm run build
+node scripts/build-android.mjs
+```
+
+The aligned **unsigned** APK and `apksigner.jar` are written to `test-results/android/release/`. A release must be signed with the retained private release key before installation or publication:
+
+```sh
+java -jar test-results/android/release/apksigner.jar sign --ks /private/100ms-release.jks --ks-pass file:/private/keystore-password --out 100MS.apk test-results/android/release/100MS-unsigned.apk
+java -jar test-results/android/release/apksigner.jar verify --verbose --print-certs 100MS.apk
+```
+
+Keep the release keystore and its password outside this repository and backed up privately. Future updates must retain the signing identity. The build does not generate or publish a release key. `node scripts/build-android.mjs --debug` produces a separate test APK with a disposable test-only key; it is never the downloadable release.
+
+To publish, sign the unsigned artifact from a successful **main** Android check, then stage only `release/100MS.apk` and `release/release.json` on a `release/android-VERSION` branch. The JSON records `version`, the 40-character `source_commit`, integer `build_run_id`, and the signed APK's `sha256`. The publishing workflow verifies the retained public certificate, compares the signed payload with that CI artifact, requires successful website checks for the same source, and publishes `100MS.apk` plus its checksum to a GitHub Release. Staging binaries stay off `main`; the signing key never goes into GitHub. A repeat publication must match the existing download.
+
+[`Android APK checks`](.github/workflows/android.yml) builds both variants on a pinned Ubuntu/SDK toolchain, then runs `node tests/android.mjs` against a real Android emulator through the existing Playwright dependency. The check covers bundled offline startup, physical nCr/nPr, memory after a process restart, both views, and blocked external/unbundled resources. CI retains the unsigned release and signing tool for 14 days and screenshots for seven days. The SDK-only build deliberately covers one Activity and bundled assets; move to the Android Gradle plugin if native modules or dependencies grow.
 
 ## Code and reference
 

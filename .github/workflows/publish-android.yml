@@ -1,0 +1,83 @@
+name: Publish signed Android app
+
+on:
+  push:
+    branches: ['release/android-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify the signed package and publish the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CERT_SHA256: ddbaa6158de227b6634eeca44f8c10b94c66f24e603f5cd4df5ed0b8d389fa28
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re, subprocess, tempfile, zipfile
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          def gh(*args):
+              return subprocess.check_output(['gh', *args], text=True)
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          metadata = json.loads(Path('release/release.json').read_text())
+          version, source, run_id = metadata['version'], metadata['source_commit'], metadata['build_run_id']
+          assert re.fullmatch(r'\d+\.\d+\.\d+', version)
+          assert re.fullmatch(r'[a-f0-9]{40}', source)
+          assert isinstance(run_id, int) and run_id > 0
+          assert os.environ['GITHUB_REF_NAME'] == 'release/android-' + version
+          assert ET.parse('android/AndroidManifest.xml').getroot().get('{http://schemas.android.com/apk/res/android}versionName') == version
+          run = json.loads(gh('api', f'repos/{repo}/actions/runs/{run_id}'))
+          assert (run['head_sha'], run['head_branch'], run['event'], run['conclusion']) == (source, 'main', 'push', 'success')
+          assert run['path'] == '.github/workflows/android.yml'
+          checks = json.loads(gh('api', f'repos/{repo}/actions/runs?head_sha={source}&event=push'))['workflow_runs']
+          assert any(item['path'] == '.github/workflows/ci.yml' and item['conclusion'] == 'success' for item in checks)
+
+          apk = Path('release/100MS.apk')
+          digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+          assert digest == metadata['sha256']
+          with tempfile.TemporaryDirectory() as temporary:
+              gh('run', 'download', str(run_id), '--name', 'android-unsigned-release', '--dir', temporary)
+              unsigned, = Path(temporary).rglob('100MS-unsigned.apk')
+              signer, = Path(temporary).rglob('apksigner.jar')
+              verification = subprocess.check_output(['java', '-jar', str(signer), 'verify', '--verbose', '--print-certs', str(apk)], text=True)
+              certificates = re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-f0-9]+)', verification)
+              assert certificates == [os.environ['RELEASE_CERT_SHA256']]
+              with zipfile.ZipFile(unsigned) as original, zipfile.ZipFile(apk) as signed:
+                  assert len(signed.namelist()) == len(set(signed.namelist()))
+                  for name in original.namelist():
+                      assert signed.read(name) == original.read(name), 'Signed payload differs: ' + name
+                  extra = set(signed.namelist()) - set(original.namelist())
+                  assert all(re.fullmatch(r'META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))', name, re.I) for name in extra)
+                  assert json.loads(signed.read('assets/deployment.json'))['commit'] == source
+              print(verification)
+
+          checksum = Path('release/100MS.apk.sha256')
+          checksum.write_text(digest + '  100MS.apk\n')
+          notes = Path('release/notes.md')
+          notes.write_text(f'# 100MS Android {version}\n\nDownload **100MS.apk** below. Android 8.0 or newer with an updated Android System WebView is required. Open the downloaded APK and follow Android\'s installation prompt.\n\nThe calculator files are bundled for offline use from the first launch. It includes the physical100MS interface, Workspace view, scientific functions, nCr/nPr, and saved memories and drafts. History export remains available on the website.\n\nSource: https://github.com/{repo}/commit/{source}\n\nSHA-256: `{digest}`\n\nThe APK signature is verified against the project\'s retained release certificate.\n')
+          tag = 'android-v' + version
+          existing = subprocess.run(['gh', 'release', 'view', tag], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          if existing.returncode:
+              gh('release', 'create', tag, str(apk), str(checksum), '--target', source, '--title', '100MS Android ' + version, '--notes-file', str(notes), '--latest')
+          with tempfile.TemporaryDirectory() as temporary:
+              gh('release', 'download', tag, '--pattern', '100MS.apk', '--dir', temporary)
+              assert hashlib.sha256((Path(temporary) / '100MS.apk').read_bytes()).hexdigest() == digest
+          print('Verified signed download: https://github.com/' + repo + '/releases/latest/download/100MS.apk')
+          PY
