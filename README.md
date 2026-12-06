@@ -2,7 +2,7 @@
 
 **[Open the website](https://chitra9xh.github.io/Calc-test/)** · [Deployment status](https://github.com/Chitra9xh/Calc-test/actions)
 
-An independent scientific calculator inspired by the fx-100MS, with an editable keypad, keyboard support, responsive light/dark layouts, and calculations performed entirely in your browser. This is not an official Casio product or an exact recreation of its firmware, physical keys, or numerical behavior. Battery, case, dimensions, and warranty specifications do not apply to the website.
+An independent scientific calculator inspired by the fx-100MS, with a physical-style 100MS view, an editable workspace, keyboard support, responsive light/dark layouts, and calculations performed entirely in your browser. This is not an official Casio product. Battery, case, dimensions, and warranty specifications do not apply to the website.
 
 ## Software checklist
 
@@ -19,6 +19,23 @@ An independent scientific calculator inspired by the fx-100MS, with an editable 
 | Memory / workflow | A–F/M/X/Y registers, Ans, M+/M−/MR/MC, CALC, history/replay copy, insert/overwrite editing, CLR choices, OFF/ON, and optional Classic limits. |
 
 Matrices, vectors/dot products, scientific-constant and metric-conversion catalogs, graphing, and programmable control flow are outside this project's scope.
+
+## 100MS view
+
+The header's **100MS view / Workspace view** button switches interfaces. Phones open in 100MS view on first load (screen widths up to 640px); an explicit choice is remembered on this browser. The read-only, two-line LCD accepts input through the physical-layout keys and supported keyboard shortcuts. Replay arrows move the cursor or browse history; DEL edits, SHIFT → DEL switches insert/overwrite, and AC clears the entry. SHIFT and ALPHA apply to the next key.
+
+| Keys / mode | Workflow |
+| --- | --- |
+| MODE | Press repeatedly for COMP/CMPLX; SD/REG/BASE; EQN; Deg/Rad/Gra; Fix/Sci/Norm; display/contrast. Select the displayed number; Replay Left/Right changes menu pages. |
+| SHIFT → MODE (CLR) | Select Scl, Mode, or All; press `=` to confirm or AC to cancel. |
+| ALPHA → key | `(−)`→A, `°′″`→B, `hyp`→C, `sin`→D, `cos`→E, `tan`→F, `)`→X, `,`→Y, `M+`→M. ALPHA → CALC inserts an equation's `=`. |
+| CALC | Enter a formula, press CALC, and enter each prompted value followed by `=`. Press CALC again to substitute another set of values. |
+| SHIFT → CALC (SOLVE) | Enter an equation or expression equal to zero. The first SHIFT → CALC opens variable prompts; enter known values and use `=` or Replay to advance. At the desired unknown's prompt, enter an initial guess and press SHIFT → CALC **again** to solve for that selected variable. |
+| SD / REG | MODE twice, then `1` for SD or `2` for REG. Enter an observation (or `x,y` pair), then M+ (DT) to save it; SHIFT → comma enters a frequency separator. SHIFT → `1` opens S-SUM, SHIFT → `2` opens S-VAR and regression results, and SHIFT → `3` opens DISTR in SD. Select a statistic, then `=` to evaluate it. |
+| EQN | MODE three times, then `1`. Choose `2`/`3` unknowns, or Replay Right to Degree and choose `2`/`3` for a polynomial. Enter each coefficient followed by `=`; further `=` presses cycle the solutions. |
+| CMPLX | MODE, then `2`. ENG enters `i`; SHIFT → `=` alternates real/imaginary components, or radius/angle when polar display is selected. |
+
+This is a functional browser recreation of the face and key menus using the existing calculation engine, not a ROM emulator or a digital twin of the hardware. Firmware-level numerical bit patterns and undocumented register overwrites are not reproduced; the numerical limits below still apply. The workspace retains the full forms, data editor, and history controls described in the following sections.
 
 ## Enter calculations
 
@@ -122,7 +139,7 @@ Functions must be finite, real, and sufficiently smooth near the point or across
 - **Classic limits** enables a 79-step website key model, a warning at 73, a compact formula viewport, and a 10-significant-digit normal display. Its replay buffer budgets approximately 150 modeled steps, including per-entry overhead. These counts model website tokens, not undocumented firmware bytes; FIX/SCI retain their explicit settings.
 - History keeps up to **50 COMP, CMPLX, and BASE entries** outside Classic limits. Recall restores saved inputs/settings; SOLVE entries reopen SOLVE. Replay Copy joins the selected and newer same-mode entries with colons, using the recalled context. Other tool panels do not add history.
 
-`localStorage` retains history, memories, Ans, settings, and the current expression/result on this browser. Data is not synchronized between devices. No calculation backend, account requirement, or analytics is added by this project. When storage is blocked, calculations remain available for the session. Use history's bin/Export controls or CLR All to manage saved data.
+`localStorage` retains the chosen view, history, memories, Ans, settings, and the current expression/result on this browser. Data is not synchronized between devices. No calculation backend, account requirement, or analytics is added by this project. When storage is blocked, calculations remain available for the session. Use history's bin/Export controls or CLR All to manage saved data.
 
 ## Run, test, and build
 
@@ -141,7 +158,7 @@ npm test
 npm run build
 ```
 
-The current suite has **43 numerical/parser test groups and 15 browser check groups**, plus built/live hosting checks. Browser checks use the pinned Playwright test dependency:
+The current suite has **43 numerical/parser test groups and 19 browser check groups**, plus built/live hosting checks. Browser checks use the pinned Playwright test dependency:
 
 ```sh
 npm ci
@@ -170,6 +187,7 @@ For a fork or new repository, an administrator first selects **Settings → Page
 | --- | --- |
 | `index.html`, `styles.css`, `favicon.svg` | Interface, responsive styling, and original project mark |
 | `src/app.js` | Controls, state, forms, memory, history, and persistence |
+| `src/hardware.js` | Physical-layout key actions, LCD rendering, and numbered menus using the shared engine |
 | `src/engine.js` | Bounded scientific/complex/rational parser and formatting; no `eval` |
 | `src/advanced.js` | Statistics, BASE, equations, calculus, statements, and SOLVE |
 | `tests/`, `scripts/` | Numerical/browser/hosting checks, local server, and static build |

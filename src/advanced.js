@@ -102,7 +102,7 @@ export function linearRegression(xs, ys) {
 const REGRESSION_MODELS = ['linear', 'logarithmic', 'exponential', 'power', 'inverse', 'quadratic'];
 
 /** The six REG models, with summaries of the original (untransformed) observations. */
-export function regression(xs, ys, model = 'linear') {
+export function regression(xs, ys, model = 'linear', { summaryOnly = false } = {}) {
   if (!REGRESSION_MODELS.includes(model)) throw new Error('Choose one of the six regression models.');
   validateDataset(xs, 'X dataset'); validateDataset(ys, 'Y dataset');
   if (xs.length !== ys.length) throw new Error('X and Y must have the same number of values.');
@@ -113,6 +113,11 @@ export function regression(xs, ys, model = 'linear') {
     populationStdDevX: x.populationStdDev, sampleStdDevX: x.sampleStdDev,
     populationStdDevY: y.populationStdDev, sampleStdDevY: y.sampleStdDev,
   };
+  if (summaryOnly) return model === 'quadratic' ? { ...fit,
+    sumXXX: sum(xs.map(value => finiteResult(value ** 3))),
+    sumXXY: sum(xs.map((value,i) => finiteResult(value * value * ys[i]))),
+    sumXXXX: sum(xs.map(value => finiteResult(value ** 4))),
+  } : fit;
   if (model !== 'quadratic') {
     if (['logarithmic', 'power'].includes(model) && xs.some(value => value <= 0)) throw new Error('This model requires positive X values.');
     if (['exponential', 'power'].includes(model) && ys.some(value => value <= 0)) throw new Error('This model requires positive Y values.');

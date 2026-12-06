@@ -225,6 +225,7 @@ function tokenize(input) {
       continue;
     }
     if (char === 'π') { tokens.push({ type: 'name', value: 'pi' }); position++; continue; }
+    if (input.startsWith('ⁿ√', position)) { tokens.push({ type: 'ⁿ√', value: 'ⁿ√' }); position += 2; continue; }
     if (char === '√') { tokens.push({ type: 'name', value: 'sqrt' }); position++; continue; }
     if (char === 'μ' || char === 'µ') { tokens.push({ type: 'name', value: 'μ', rawName: 'μ' }); position++; continue; }
     if (char === '°') { tokens.push({ type: 'unit', value: char }); position++; continue; }
@@ -503,10 +504,10 @@ export function evaluate(expression, options = {}) {
       }
       const implicit = token.type === '(' || token.type === 'name';
       const operation = implicit ? '*' : token.type === 'combination' ? token.value : token.type;
-      const priority = implicit ? isFunctionName(token.value) ? 40 : 50 : ({ '+': 10, '-': 10, '*': 20, '/': 20, ncr: 30, npr: 30, '∠': 30, '^': 60 })[operation];
+      const priority = implicit ? isFunctionName(token.value) ? 40 : 50 : ({ '+': 10, '-': 10, '*': 20, '/': 20, ncr: 30, npr: 30, '∠': 30, '^': 60, 'ⁿ√': 60 })[operation];
       if (priority === undefined || priority < minimum) break;
       if (!implicit) take();
-      const right = parse(operation === '^' ? priority : priority + 1);
+      const right = parse(operation === '^' || operation === 'ⁿ√' ? priority : priority + 1);
       if (options.exact && ['ncr', 'npr'].includes(operation)) return noFraction();
       const adjusted = lastPercent && ['+', '-'].includes(operation) ? multiply(left, right, options.rejectUnderflow) : right;
       switch (operation) {
@@ -515,6 +516,7 @@ export function evaluate(expression, options = {}) {
         case '*': left = multiply(left, right, options.rejectUnderflow); break;
         case '/': left = divide(left, right, options.rejectUnderflow); break;
         case '^': left = power(left, right, complex, options.rejectUnderflow); break;
+        case 'ⁿ√': left = call('root', [right, left]); break;
         case 'ncr': left = combinatoric(left, right, false); break;
         case 'npr': left = combinatoric(left, right, true); break;
         case '∠': left = call('polar', [left, right]); break;

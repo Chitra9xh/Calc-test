@@ -20,7 +20,8 @@
         <span class="brand-descriptor">A LITTLE MORE CLARITY</span>
       </a>
       <nav class="header-actions" aria-label="Main navigation">
-        <button class="text-button" id="guide-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4zM13 7a3 3 0 0 1 3-3h5v14h-4a4 4 0 0 0-4 3"/></svg><span>Quick guide</span></button>
+        <button type="button" id="view-toggle" aria-pressed="false" aria-controls="hardware-view">100MS view</button>
+        <button class="text-button" id="guide-open" aria-label="Quick guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4zM13 7a3 3 0 0 1 3-3h5v14h-4a4 4 0 0 0-4 3"/></svg><span>Quick guide</span></button>
         <span class="header-divider"></span>
         <button id="theme-toggle" class="icon-button" aria-label="Switch to dark theme" title="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg></button>
         <a class="source-link" href="https://github.com/Chitra9xh/Calc-test" target="_blank" rel="noopener noreferrer">View source <span aria-hidden="true">↗</span></a>
@@ -28,6 +29,80 @@
     </header>
 
     <main id="workspace">
+      <section id="hardware-view" aria-label="100MS hardware view" hidden>
+        <div class="hardware-shell" role="group" aria-label="fx-100MS second edition calculator">
+          <div class="hw-brand" aria-hidden="true"><strong>CASIO</strong><span>fx-100MS</span></div>
+          <div class="hw-series" aria-hidden="true"><strong>S-V.P.A.M.</strong><span>2nd edition</span></div>
+          <div class="hw-lcd">
+            <div id="hw-indicators" aria-hidden="true"></div>
+            <input id="hw-expression" type="text" readonly inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Calculator expression">
+            <output id="hw-result" aria-live="polite" aria-atomic="true">0</output>
+            <div id="hw-menu" aria-live="polite" hidden></div>
+          </div>
+          <div class="hw-keypad" role="group" aria-label="Physical calculator keypad">
+            <div class="hw-science">
+              <button type="button" class="hw-key hw-round" data-hw-key="shift" aria-label="SHIFT" aria-pressed="false"><span class="hw-legend">SHIFT</span></button>
+              <button type="button" class="hw-key hw-round" data-hw-key="alpha" aria-label="ALPHA" aria-pressed="false"><span class="hw-legend hw-alpha">ALPHA</span></button>
+              <div class="hw-replay" role="group" aria-label="Replay and cursor control">
+                <span class="hw-replay-label" aria-hidden="true">COPY</span>
+                <button type="button" data-hw-key="up" aria-label="Replay up">▴</button>
+                <button type="button" data-hw-key="left" aria-label="Move cursor left">◂</button>
+                <button type="button" data-hw-key="right" aria-label="Move cursor right">▸</button>
+                <button type="button" data-hw-key="down" aria-label="Replay down">▾</button>
+              </div>
+              <button type="button" class="hw-key hw-round" data-hw-key="mode" aria-label="MODE; SHIFT CLR"><span class="hw-legend hw-white">MODE <span class="hw-shift">CLR</span></span></button>
+              <button type="button" class="hw-key hw-round" data-hw-key="on" aria-label="ON"><span class="hw-legend hw-white">ON</span></button>
+              <button type="button" class="hw-key hw-top-key" data-hw-key="calc" aria-label="CALC; SHIFT SOLVE; ALPHA equals"><span class="hw-legend">SOLVE <span class="hw-alpha">=</span></span><span class="hw-primary">CALC</span></button>
+              <button type="button" class="hw-key hw-top-key" data-hw-key="integral" aria-label="Integral; SHIFT derivative; ALPHA colon"><span class="hw-legend">d/dx <span class="hw-alpha">:</span></span><span class="hw-primary hw-math">∫<small>dx</small></span></button>
+              <button type="button" class="hw-key hw-top-key" data-hw-key="reciprocal" aria-label="Reciprocal; SHIFT factorial; BASE logic"><span class="hw-legend">x! <span class="hw-base">LOGIC</span></span><span class="hw-primary hw-math">x<sup>−1</sup></span></button>
+              <button type="button" class="hw-key hw-top-key" data-hw-key="cube" aria-label="Cube; SHIFT cube root"><span class="hw-legend">∛</span><span class="hw-primary hw-math">x<sup>3</sup></span></button>
+              <button type="button" class="hw-key" data-hw-key="fraction" aria-label="Fraction; SHIFT mixed or improper"><span class="hw-legend">d/c</span><span class="hw-primary hw-fraction">a b/c</span></button>
+              <button type="button" class="hw-key" data-hw-key="sqrt" aria-label="Square root"><span class="hw-primary hw-math">√</span></button>
+              <button type="button" class="hw-key" data-hw-key="square" aria-label="Square; BASE decimal"><span class="hw-legend hw-base">DEC</span><span class="hw-primary hw-math">x<sup>2</sup></span></button>
+              <button type="button" class="hw-key" data-hw-key="power" aria-label="Power; SHIFT root; BASE hexadecimal"><span class="hw-legend"><sup>x</sup>√ <span class="hw-base">HEX</span></span><span class="hw-primary hw-power">^</span></button>
+              <button type="button" class="hw-key" data-hw-key="log" aria-label="Logarithm; SHIFT ten to a power; BASE binary"><span class="hw-legend">10<sup>x</sup> <span class="hw-base">BIN</span></span><span class="hw-primary">log</span></button>
+              <button type="button" class="hw-key" data-hw-key="ln" aria-label="Natural logarithm; SHIFT exponential; BASE octal"><span class="hw-legend">e<sup>x</sup> <span class="hw-base">OCT</span></span><span class="hw-primary">ln</span></button>
+              <button type="button" class="hw-key" data-hw-key="negative" aria-label="Negative sign; SHIFT polar angle; ALPHA A"><span class="hw-legend">∠ <span class="hw-alpha">A</span></span><span class="hw-primary">(−)</span></button>
+              <button type="button" class="hw-key" data-hw-key="dms" aria-label="Degrees minutes seconds; SHIFT decimal conversion; ALPHA B"><span class="hw-legend">← <span class="hw-alpha">B</span></span><span class="hw-primary hw-dms">° ′ ″</span></button>
+              <button type="button" class="hw-key" data-hw-key="hyp" aria-label="Hyperbolic; ALPHA C"><span class="hw-legend hw-alpha">C</span><span class="hw-primary">hyp</span></button>
+              <button type="button" class="hw-key" data-hw-key="sin" aria-label="Sine; SHIFT inverse sine; ALPHA D"><span class="hw-legend">sin<sup>−1</sup> <span class="hw-alpha">D</span></span><span class="hw-primary">sin</span></button>
+              <button type="button" class="hw-key" data-hw-key="cos" aria-label="Cosine; SHIFT inverse cosine; ALPHA E"><span class="hw-legend">cos<sup>−1</sup> <span class="hw-alpha">E</span></span><span class="hw-primary">cos</span></button>
+              <button type="button" class="hw-key" data-hw-key="tan" aria-label="Tangent; SHIFT inverse tangent; ALPHA F"><span class="hw-legend">tan<sup>−1</sup> <span class="hw-alpha">F</span></span><span class="hw-primary">tan</span></button>
+              <button type="button" class="hw-key" data-hw-key="rcl" aria-label="Recall memory; SHIFT store"><span class="hw-legend">STO</span><span class="hw-primary">RCL</span></button>
+              <button type="button" class="hw-key" data-hw-key="eng" aria-label="Engineering notation; SHIFT reverse; ALPHA imaginary unit"><span class="hw-legend">← <span class="hw-complex">i</span></span><span class="hw-primary">ENG</span></button>
+              <button type="button" class="hw-key" data-hw-key="lparen" aria-label="Open parenthesis; complex argument"><span class="hw-primary">(</span><span class="hw-below">⌊arg</span></button>
+              <button type="button" class="hw-key" data-hw-key="rparen" aria-label="Close parenthesis; ALPHA X; complex magnitude"><span class="hw-legend hw-alpha">X</span><span class="hw-primary">)</span><span class="hw-below">⌊Abs</span></button>
+              <button type="button" class="hw-key" data-hw-key="comma" aria-label="Comma; SHIFT frequency; ALPHA Y; complex conjugate"><span class="hw-legend">; <span class="hw-alpha">Y</span></span><span class="hw-primary">,</span><span class="hw-below">⌊Conjg</span></button>
+              <button type="button" class="hw-key" data-hw-key="mplus" aria-label="Add to memory; SHIFT subtract; ALPHA M; statistics data"><span class="hw-legend">M− <span class="hw-alpha">M</span></span><span class="hw-primary">M+</span><span class="hw-below"><span class="hw-complex">DT</span> ⌊CL</span></button>
+            </div>
+            <div class="hw-numbers">
+              <button type="button" class="hw-key" data-hw-key="7" aria-label="7; SHIFT mega"><span class="hw-legend">M</span><span class="hw-primary">7</span></button>
+              <button type="button" class="hw-key" data-hw-key="8" aria-label="8; SHIFT giga"><span class="hw-legend">G</span><span class="hw-primary">8</span></button>
+              <button type="button" class="hw-key" data-hw-key="9" aria-label="9; SHIFT tera"><span class="hw-legend">T</span><span class="hw-primary">9</span></button>
+              <button type="button" class="hw-key hw-edit" data-hw-key="del" aria-label="Delete; SHIFT insert"><span class="hw-legend">INS</span><span class="hw-primary">DEL</span></button>
+              <button type="button" class="hw-key hw-edit" data-hw-key="ac" aria-label="All clear; SHIFT off"><span class="hw-legend">OFF</span><span class="hw-primary">AC</span></button>
+              <button type="button" class="hw-key" data-hw-key="4" aria-label="4; SHIFT micro"><span class="hw-legend">μ</span><span class="hw-primary">4</span></button>
+              <button type="button" class="hw-key" data-hw-key="5" aria-label="5; SHIFT milli"><span class="hw-legend">m</span><span class="hw-primary">5</span></button>
+              <button type="button" class="hw-key" data-hw-key="6" aria-label="6; SHIFT kilo"><span class="hw-legend">k</span><span class="hw-primary">6</span></button>
+              <button type="button" class="hw-key" data-hw-key="mul" aria-label="Multiply; SHIFT permutations"><span class="hw-legend">nPr</span><span class="hw-primary">×</span></button>
+              <button type="button" class="hw-key" data-hw-key="div" aria-label="Divide; SHIFT combinations"><span class="hw-legend">nCr</span><span class="hw-primary">÷</span></button>
+              <button type="button" class="hw-key" data-hw-key="1" aria-label="1; SHIFT statistical sums or femto"><span class="hw-legend hw-legend-wide">S-SUM <span>f</span></span><span class="hw-primary">1</span></button>
+              <button type="button" class="hw-key" data-hw-key="2" aria-label="2; SHIFT statistical variables or pico"><span class="hw-legend hw-legend-wide">S-VAR <span>p</span></span><span class="hw-primary">2</span></button>
+              <button type="button" class="hw-key" data-hw-key="3" aria-label="3; SHIFT distribution or nano"><span class="hw-legend hw-legend-wide">DISTR <span>n</span></span><span class="hw-primary">3</span></button>
+              <button type="button" class="hw-key" data-hw-key="add" aria-label="Add; SHIFT polar conversion"><span class="hw-legend hw-legend-wide">▸r∠θ <span>Pol(</span></span><span class="hw-primary">+</span></button>
+              <button type="button" class="hw-key" data-hw-key="sub" aria-label="Subtract; SHIFT rectangular conversion"><span class="hw-legend hw-legend-wide">▸a+bi <span>Rec(</span></span><span class="hw-primary">−</span></button>
+              <button type="button" class="hw-key" data-hw-key="0" aria-label="0; SHIFT round"><span class="hw-legend">Rnd</span><span class="hw-primary">0</span></button>
+              <button type="button" class="hw-key" data-hw-key="decimal" aria-label="Decimal point; SHIFT random"><span class="hw-legend">Ran#</span><span class="hw-primary">.</span></button>
+              <button type="button" class="hw-key" data-hw-key="exp" aria-label="Scientific exponent; SHIFT pi"><span class="hw-legend">π</span><span class="hw-primary hw-exp">×10<sup>x</sup></span></button>
+              <button type="button" class="hw-key" data-hw-key="ans" aria-label="Previous answer; SHIFT angle conversion"><span class="hw-legend">DRG▸</span><span class="hw-primary hw-answer">Ans</span></button>
+              <button type="button" class="hw-key" data-hw-key="equals" aria-label="Equals; SHIFT component or percent"><span class="hw-legend hw-legend-wide">Re⇔Im <span>%</span></span><span class="hw-primary">=</span></button>
+            </div>
+          </div>
+        </div>
+        <p class="hw-caption">Independent web simulation · fx-100MS 2nd edition layout</p>
+        <div id="hw-announcement" class="sr-only" role="status"></div>
+      </section>
+
       <section class="intro" aria-labelledby="page-title">
         <div><p class="eyebrow"><span></span> YOUR EVERYDAY SCIENTIFIC COMPANION</p><h1 id="page-title">Big ideas. <span>Precise answers.</span></h1></div>
         <p class="intro-note">From a quick calculation to your next discovery.<br>A familiar tool, with a little more room to think.</p>
@@ -142,6 +217,7 @@
   </div>
 
   <dialog id="guide-dialog" aria-labelledby="guide-title"><div class="dialog-heading"><div><p class="eyebrow">GET TO KNOW YOUR WORKSPACE</p><h2 id="guide-title">A few keys to clarity.</h2></div><button id="guide-close" class="icon-button" aria-label="Close guide">×</button></div><div class="guide-content">
+    <section><h3>100MS view</h3><p>Use the header's <b>100MS view / Workspace view</b> button to switch. Phones open in 100MS view unless you have saved another choice. The two-line LCD is read-only; enter with the calculator keys, edit with Replay and DEL, and use SHIFT or ALPHA for the next key's alternate function.</p><p><b>MODE</b> cycles COMP/CMPLX, SD/REG/BASE, EQN, angle, number-format, and display pages. Choose the number shown; Replay Left/Right changes pages. <b>SHIFT → MODE</b> opens CLR: choose Scl, Mode, or All, then <b>=</b> to confirm or AC to cancel. For variables, ALPHA followed by (−), °′″, hyp, sin, cos, or tan enters A–F respectively; ), comma, and M+ enter X, Y, and M. ALPHA → CALC enters an equation's equals sign.</p><p><b>CALC</b> prompts for each variable; enter its value and press <b>=</b>. Press CALC again to repeat. For <b>SOLVE</b>, SHIFT → CALC opens those prompts. Enter known values and move with = or Replay; at the unknown's prompt, enter an initial guess and press <b>SHIFT → CALC again</b> to solve for that variable.</p><p>For SD, press MODE twice, then 1; enter data with <b>M+ (DT)</b>. SHIFT → 1 opens S-SUM, SHIFT → 2 opens S-VAR, and SHIFT → 3 opens DISTR. For EQN, press MODE three times, then 1; select 2/3 unknowns, or Replay Right for polynomial Degree. Enter coefficients with = and press = again for each solution. In CMPLX (MODE, 2), <b>ENG</b> enters i and <b>SHIFT → =</b> switches the displayed components.</p></section>
     <section><h3>Expressions and scientific tools</h3><p>Type or use the keypad. <kbd>Enter</kbd> or <b>=</b> evaluates; <kbd>Escape</kbd> clears; INS switches insertion/overwrite. More functions includes hyperbolic math, <code>rnd(10/3)</code>, <code>log(8,2)</code>, <code>sum(x^2,1,5)</code>, and equation <b>=</b> insertion. Powers associate right to left; implied multiplication binds before division: <code>6/2(1+2)=1</code>. The square/cube/reciprocal keys are postfix operations.</p></section>
     <section><h3>Fractions, percentages, and angles</h3><p>Enter <code>2 1/3</code> or <code>frac(7,3)</code>. S⇔D switches decimal/fraction display; settings choose mixed/improper output. Literal rational expressions display exactly; other results use a bounded approximation. <code>200+10%=220</code>, <code>200-10%=180</code>, and <code>percent(20,80)=25</code>. DEG/RAD/GRAD apply to angles; use <code>30°</code>, <code>(pi/6)r</code>, <code>dms(30,15,0)</code>, and DMS ⇔ decimal.</p></section>
     <section><h3>CALC, SOLVE, and memories</h3><p>Save/recall A–F, M, X, Y in Variable memories. Uppercase E is a register; lowercase e is Euler’s constant. Use <code>2*E</code> to avoid scientific-exponent syntax. CALC prompts for a formula’s variables and supports assignments such as <code>Y=2X</code>. SOLVE finds one approximate real solution from an initial guess, such as <code>X^2=2</code>; it excludes calculus and Pol/Rec. A colon joins statements; press equals for each result.</p></section>

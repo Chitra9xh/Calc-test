@@ -54,13 +54,13 @@ async function verifyRelease() {
       const manifest = JSON.parse(new TextDecoder().decode(await fetchCurrent('deployment.json', attempt)));
       assert.equal(manifest.project, '100ms-scientific-calculator');
       if (expectedCommit) assert.equal(manifest.commit, expectedCommit, 'The public site is still serving another commit.');
-      const expectedAssets = ['index.html', 'styles.css', 'favicon.svg', 'src/app.js', 'src/engine.js', 'src/advanced.js'];
+      const expectedAssets = ['index.html', 'styles.css', 'favicon.svg', 'src/app.js', 'src/engine.js', 'src/advanced.js', 'src/hardware.js'];
       for (const path of expectedAssets) {
         assert.match(manifest.assets[path] || '', /^[a-f0-9]{64}$/, `Missing asset fingerprint: ${path}`);
         const actual = createHash('sha256').update(await fetchCurrent(path, attempt)).digest('hex');
         assert.equal(actual, manifest.assets[path], `Published content does not match the built asset: ${path}`);
       }
-      console.log(`✓ ${production ? 'Live HTTPS release' : 'Production artifact'} and all six runtime assets match the manifest${manifest.commit ? ` (${manifest.commit})` : ''}.`);
+      console.log(`✓ ${production ? 'Live HTTPS release' : 'Production artifact'} and all ${expectedAssets.length} runtime assets match the manifest${manifest.commit ? ` (${manifest.commit})` : ''}.`);
       return;
     } catch (error) {
       lastError = error;
@@ -93,6 +93,7 @@ try {
   assert.equal(response.status(), 200);
   assert.match(await page.title(), /^100MS/);
   assert.ok(await page.locator('#panel-calculator').isVisible());
+  assert.ok(await page.locator('#hardware-view').isHidden());
   assert.ok(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().length > 0), 'The stylesheet did not load.');
   const input = page.locator('#expression');
   const calculate = async text => { await input.fill(text); await input.press('Enter'); return page.locator('#result').textContent(); };
@@ -128,6 +129,10 @@ try {
   assert.equal(await page.locator('#base-results dd').first().textContent(), '10');
   console.log('✓ Hosted scientific functions, calculus, SOLVE, complex arithmetic, quadratic prediction, and BASE logic pass.');
   await page.locator('[data-mode="scientific"]').click();
+  await page.locator('#view-toggle').click(); assert.ok(await page.locator('#hardware-view').isVisible());
+  for (const key of ['ac','2','add','3','mul','4','equals']) await page.locator(`[data-hw-key="${key}"]`).click();
+  assert.equal((await page.locator('#hw-result').textContent()).trim(),'14');
+  await page.locator('#view-toggle').click(); assert.ok(await page.locator('#hardware-view').isHidden());
   assert.equal(await calculate('(250 * 1.18) / 4'), '73.75');
   await input.blur();
   const prefix = production ? 'live' : 'hosting';
@@ -135,9 +140,18 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'The hosted page overflows on mobile.');
   await page.screenshot({ path: fileURLToPath(new URL(`${prefix}-mobile.png`, screenshots)), fullPage: true });
+  const phone = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const phonePage = await phone.newPage();
+  phonePage.on('pageerror',error => errors.push(error.message));
+  phonePage.on('requestfailed',request => failedRequests.push(request.url()));
+  await phonePage.goto(base.href,{waitUntil:'networkidle'});
+  assert.ok(await phonePage.locator('#hardware-view').isVisible(), 'The published site defaults to hardware view on a fresh phone.');
+  assert.ok(await phonePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'The published hardware view fits a phone.');
+  await phonePage.screenshot({path:fileURLToPath(new URL(`${prefix}-hardware-phone.png`,screenshots)),fullPage:true});
+  await phone.close();
   assert.deepEqual(errors, [], 'Browser JavaScript errors on the hosted page.');
   assert.deepEqual(failedRequests, [], 'Missing assets or failed network requests on the hosted page.');
-  console.log('✓ Desktop/mobile rendering passes without browser errors or missing assets.');
+  console.log('✓ Workspace and hardware desktop/phone rendering pass without browser errors or missing assets.');
   console.log(`Verified website: ${base.href}`);
 } catch (error) {
   if (page && !page.isClosed()) await page.screenshot({ path: fileURLToPath(new URL(production ? 'live-failure.png' : 'hosting-failure.png', screenshots)), fullPage: true }).catch(() => {});

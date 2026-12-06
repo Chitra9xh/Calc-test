@@ -144,12 +144,17 @@ test('scientific functions, roots, and combinatorics produce independently known
   for (const [expression, expected] of [
     ['log(1000)', 3], ['ln(e)', 1], ['exp(0)', 1], ['sqrt(81)', 9],
     ['cbrt(-27)', -3], ['root(-32,5)', -2], ['root(16,4)', 2],
+    ['3ⁿ√27', 3], ['(1+2)ⁿ√(-8)', -2], ['(-3)ⁿ√(-8)', -.5],
+    ['2+3ⁿ√27*4', 14], ['2^3ⁿ√64', 16],
     ['abs(-7)', 7], ['sinh(0)', 0], ['cosh(0)', 1], ['tanh(0)', 0],
     ['asinh(0)', 0], ['acosh(1)', 0], ['atanh(0)', 0], ['floor(2.8)', 2],
     ['ceil(-2.8)', -2], ['round(2.4)', 2], ['mod(17,5)', 2],
     ['nCr(5,2)', 10], ['5 nCr 2', 10], ['nPr(5,2)', 20], ['5 nPr 2', 20],
     ['10 nCr 0', 1], ['fact(5)', 120], ['min(3,-2)', -2], ['max(3,-2)', 3],
   ]) close(evaluate(expression), expected);
+  assert.equal(evaluateFraction('3ⁿ√27'), null);
+  assert.throws(() => evaluateFraction('0ⁿ√27'), /degree cannot be zero/);
+  assert.equal(evaluate('sample(3ⁿ√27,0)', { lazyFunctions: { sample: body => evaluate(body) } }), 3);
   const random = evaluate('rand()');
   assert.ok(random >= 0 && random < 1);
 });

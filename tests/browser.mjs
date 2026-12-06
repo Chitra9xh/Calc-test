@@ -31,12 +31,15 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${port}`, { waitUntil: 'networkidle' });
+  assert.ok(await page.locator('#hardware-view').isHidden(), 'Desktop starts in the workspace.');
   const result = () => page.locator('#result').textContent();
   const input = page.locator('#expression');
   const mode = async name => page.locator(`[data-mode="${name}"]`).click();
   const calculate = async text => { await input.fill(text); await input.press('Enter'); return result(); };
   const key = async token => page.locator(`.key[data-insert="${token}"]`).click();
   const tile = (panel, label) => page.locator(`${panel} .result-tile`).filter({ has: page.locator('dt', { hasText: label }) }).locator('dd');
+  const hardwareKeys = async (target, ...keys) => { for (const key of keys) await target.locator(`[data-hw-key="${key}"]`).click(); };
+  const hardwareResult = async target => (await target.locator('#hw-result .sr-only').textContent()).trim();
 
   for (const token of ['2', '+', '3', '*', '4']) await key(token);
   await page.locator('[data-action="equals"]').click();
@@ -343,16 +346,88 @@ try {
   assert.deepEqual(errors, [], 'Unexpected browser JavaScript errors.');
   check('Desktop/dark/mobile rendering, all mobile panels, and keyboard tab navigation');
 
+  await page.setViewportSize({ width: 1440, height: 1040 }); await mode('scientific');
+  await page.locator('[data-angle="DEG"]').click(); await page.locator('#view-toggle').click();
+  assert.ok(await page.locator('#hardware-view').isVisible());
+  assert.ok(await page.locator('body').evaluate(element => element.classList.contains('hardware-active')));
+  await hardwareKeys(page,'ac','2','add','3','mul','4','equals'); assert.equal(await hardwareResult(page),'14');
+  await hardwareKeys(page,'ac','sin','3','0','rparen','equals'); close(await hardwareResult(page),.5);
+  await hardwareKeys(page,'ac','shift','sin','0','decimal','5','rparen','equals'); close(await hardwareResult(page),30);
+  await hardwareKeys(page,'ac','7','equals','shift','rcl','negative');
+  await hardwareKeys(page,'ac','alpha','negative','add','3','equals'); assert.equal(await hardwareResult(page),'10');
+  await hardwareKeys(page,'ac','rcl','negative','equals'); assert.equal(await hardwareResult(page),'7');
+  await hardwareKeys(page,'mode'); assert.match(await page.locator('#hw-menu').textContent(),/COMP.*CMPLX/s);
+  await hardwareKeys(page,'mode'); assert.match(await page.locator('#hw-menu').textContent(),/SD.*REG.*BASE/s);
+  await hardwareKeys(page,'3','ac','2','add','3','equals'); assert.equal(await hardwareResult(page),'5');
+  await hardwareKeys(page,'mode','1','ac','2','add','3','mul','4','equals');
+  check('Physical keys, SHIFT inverse trig, ALPHA/STO/RCL memory, and MODE pages');
+
+  await hardwareKeys(page,'ac','1','fraction','2','equals'); assert.equal(await hardwareResult(page),'1/2');
+  await hardwareKeys(page,'fraction'); close(await hardwareResult(page),.5);
+  await hardwareKeys(page,'ac','alpha','negative','add','alpha','rparen','calc');
+  assert.equal(await page.locator('#hw-expression').inputValue(),'A?');
+  await hardwareKeys(page,'2','equals'); assert.equal(await page.locator('#hw-expression').inputValue(),'X?');
+  await hardwareKeys(page,'3','equals'); assert.equal(await hardwareResult(page),'5');
+  await hardwareKeys(page,'calc','4','equals','5','equals'); assert.equal(await hardwareResult(page),'9');
+  await hardwareKeys(page,'ac','alpha','rparen','square','alpha','calc','2','shift','calc');
+  assert.equal(await page.locator('#hw-expression').inputValue(),'X?');
+  await hardwareKeys(page,'1','shift','calc'); close(await hardwareResult(page),Math.SQRT2,1e-8);
+  await hardwareKeys(page,'mode','mode','mode','1','right','2');
+  assert.match(await page.locator('#hw-expression').inputValue(),/^a\?$/i);
+  await hardwareKeys(page,'1','equals','0','equals','negative','1','equals'); close(await hardwareResult(page),-1);
+  await hardwareKeys(page,'down'); close(await hardwareResult(page),1);
+  await hardwareKeys(page,'up'); close(await hardwareResult(page),-1);
+  check('Physical fraction conversion, repeated CALC, numerical SOLVE, and quadratic coefficient/root navigation');
+
+  await hardwareKeys(page,'mode','mode','1','shift','mode','1','equals','1','mplus','2','mplus','3','mplus');
+  await hardwareKeys(page,'ac','shift','2','1','equals'); close(await hardwareResult(page),2);
+  await hardwareKeys(page,'ac','shift','3','1','0','rparen','equals'); close(await hardwareResult(page),.5);
+  await hardwareKeys(page,'mode','mode','2','1','shift','mode','1','equals');
+  for (const [x,y] of [['1','3'],['2','5'],['3','7']]) await hardwareKeys(page,x,'comma',y,'mplus');
+  await hardwareKeys(page,'ac','shift','2','right','right','1','equals'); close(await hardwareResult(page),1);
+  await hardwareKeys(page,'mode','mode','3','ac','1','5','reciprocal','1','1','0','equals'); close(await hardwareResult(page),10);
+  await hardwareKeys(page,'mode','1','mode','mode','mode','mode','mode','1','2');
+  await hardwareKeys(page,'ac','1','div','3','equals'); assert.equal(await hardwareResult(page),'0.33');
+  await hardwareKeys(page,'mode','mode','mode','mode','mode','3','1','shift','ac');
+  assert.equal(await hardwareResult(page),''); assert.equal(await page.locator('#hw-expression').inputValue(),'');
+  await hardwareKeys(page,'on','2','add','3','mul','4','equals'); assert.equal(await hardwareResult(page),'14');
+  check('Physical SD/REG statistics, distribution, LOGIC, FIX/Norm menus, and OFF/ON');
+  await page.screenshot({ path: fileURLToPath(new URL('hardware-desktop.png', screenshots)), fullPage: true });
+  await page.locator('#view-toggle').click(); assert.ok(await page.locator('#hardware-view').isHidden());
+
+  const phone = await browser.newContext({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
+  const phonePage = await phone.newPage(); phonePage.on('pageerror',error => errors.push(error.message));
+  await phonePage.goto(`http://127.0.0.1:${port}`,{waitUntil:'networkidle'});
+  assert.ok(await phonePage.locator('#hardware-view').isVisible(), 'Fresh phones start in hardware view.');
+  assert.ok(await phonePage.locator('#hw-expression').evaluate(element => element.readOnly));
+  await hardwareKeys(phonePage,'7','mul','8','equals'); assert.equal(await hardwareResult(phonePage),'56');
+  assert.ok(await phonePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await phonePage.screenshot({path:fileURLToPath(new URL('hardware-phone.png',screenshots)),fullPage:true});
+  await phonePage.setViewportSize({width:320,height:740});
+  assert.ok(await phonePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Hardware view fits 320px phones.');
+  await hardwareKeys(phonePage,'ac'); await phonePage.locator('[data-hw-key="1"]').focus(); await phonePage.keyboard.press('Enter');
+  assert.equal(await phonePage.locator('#hw-expression').inputValue(),'1');
+  await phonePage.locator('#view-toggle').click(); await phonePage.reload({waitUntil:'networkidle'});
+  assert.ok(await phonePage.locator('#hardware-view').isHidden(), 'Phone workspace preference survives reload.');
+  await phonePage.locator('#view-toggle').click(); await phonePage.reload({waitUntil:'networkidle'});
+  assert.ok(await phonePage.locator('#hardware-view').isVisible(), 'Phone hardware preference survives reload.');
+  await phone.close(); check('Phone default, saved view preference, 320px layout, and keyboard key activation');
+
   // Storage failure must not make the scientific keypad unavailable.
-  const restricted = await browser.newContext();
+  const restricted = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   await restricted.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('Storage blocked'); } }); });
   const restrictedPage = await restricted.newPage();
+  restrictedPage.on('pageerror',error => errors.push(error.message));
   await restrictedPage.goto(`http://127.0.0.1:${port}`);
+  assert.ok(await restrictedPage.locator('#hardware-view').isVisible());
+  await hardwareKeys(restrictedPage,'7','mul','8','equals'); assert.equal(await hardwareResult(restrictedPage),'56');
+  await restrictedPage.locator('#view-toggle').click();
   await restrictedPage.locator('#expression').fill('7*8'); await restrictedPage.locator('#expression').press('Enter');
   assert.equal(await restrictedPage.locator('#result').textContent(), '56');
   assert.match(await restrictedPage.locator('.history-footer').textContent(), /This session only/);
   await restricted.close();
   check('Calculator remains usable when browser storage is blocked');
+  assert.deepEqual(errors, [], 'Unexpected browser errors in workspace, hardware, or phone views.');
   console.log(`\n${checks} browser check groups passed. Screenshots: test-results/`);
 } catch (error) {
   if (page && !page.isClosed()) await page.screenshot({ path: fileURLToPath(new URL('failure.png', screenshots)), fullPage: true }).catch(() => {});
