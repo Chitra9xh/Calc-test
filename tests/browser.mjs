@@ -55,7 +55,15 @@ try {
   assert.equal(await input.inputValue(), '2²³⁻¹'); await input.press('Enter'); close(await result(),1/64);
   await key('²'); assert.equal(await input.inputValue(),'Ans²'); await input.press('Enter'); close(await result(),1/4096);
   await key('⁻¹'); assert.equal(await input.inputValue(),'Ans⁻¹'); await input.press('Enter'); assert.equal(await result(),'4096');
-  check('Pointer arithmetic, postfix powers, keyboard continuation, new entry, and cursor editing');
+  for (const [operator,button,value,continued,typed] of [['nCr','!',66,10,120],['nPr','⁻¹',239500800,20,720]]) {
+    await page.locator('[data-action="clear"]').click(); await key('1'); await key('2');
+    await page.locator('[data-action="shift"]').click(); await key(button); await key('1'); await key('0');
+    assert.equal(await input.inputValue(),`12 ${operator} 10`); await input.press('Enter'); assert.equal(await result(),String(value));
+    await calculate('5'); await page.locator('[data-action="shift"]').click(); await key(button); await key('2');
+    assert.equal(await input.inputValue(),`Ans ${operator} 2`); await input.press('Enter'); assert.equal(await result(),String(continued));
+    assert.equal(await calculate(`${operator}(10,3)`),String(typed));
+  }
+  check('Pointer arithmetic, combinatorics keys and Ans continuation, postfix powers, keyboard input, and cursor editing');
 
   await page.locator('[data-action="memory-clear"]').click();
   await calculate('5'); await page.locator('[data-action="memory-add"]').click();
@@ -353,6 +361,12 @@ try {
   await hardwareKeys(page,'ac','2','add','3','mul','4','equals'); assert.equal(await hardwareResult(page),'14');
   assert.ok(await page.locator('#hw-matrix').isVisible()); assert.match(await page.locator('#hw-matrix path').first().getAttribute('d'),/^M/);
   await hardwareKeys(page,'ac','5','equals','negative','2','equals'); assert.equal(await hardwareResult(page),'-2');
+  for (const [button,value,continued] of [['div',66,10],['mul',239500800,20]]) {
+    await hardwareKeys(page,'ac','1','2','shift',button,'1','0','equals'); assert.equal(await hardwareResult(page),String(value));
+    await hardwareKeys(page,'ac','5','equals','shift',button,'2','equals'); assert.equal(await hardwareResult(page),String(continued));
+    await hardwareKeys(page,'ac','0','shift',button,'0','equals'); assert.equal(await hardwareResult(page),'1');
+    await hardwareKeys(page,'ac','2','shift',button,'3','equals'); assert.equal(await page.locator('#hw-menu').textContent(),'Math ERROR');
+  }
   for (const [a,operator,b,value,adjust,adjusted] of [
     ['1500','mul','12',180], ['660','div','880',75], ['2500','mul','15',375,'add',2875],
     ['3500','mul','25',875,'sub',2625], ['300','add','500',160], ['46','sub','40',15],
@@ -392,7 +406,7 @@ try {
   await hardwareKeys(page,'add','2','equals'); assert.equal(await hardwareResult(page),'7');
   await hardwareKeys(page,'ac','ans','equals'); assert.equal(await hardwareResult(page),'7');
   await hardwareKeys(page,'mode','1','ac','2','add','3','mul','4','equals');
-  check('Physical keys, SHIFT inverse trig, ALPHA/STO/RCL memory, and MODE pages');
+  check('Physical nCr/nPr, SHIFT inverse trig, ALPHA/STO/RCL memory, and MODE pages');
 
   await hardwareKeys(page,'ac','1','fraction','2','equals'); assert.equal(await hardwareResult(page),'1/2');
   await hardwareKeys(page,'fraction'); close(await hardwareResult(page),.5);

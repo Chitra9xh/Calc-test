@@ -222,7 +222,7 @@ function insert(text) {
   let start = expression.selectionStart ?? expression.value.length;
   let end = expression.selectionEnd ?? start;
   if (state.justEvaluated && start === end && end === expression.value.length) {
-    expression.value = /^[+\-*/^!%²³⁻]/.test(text) ? 'Ans' : '';
+    expression.value = /^[+\-*/^!%²³⁻]|^\s*n[PC]r\b/.test(text) ? 'Ans' : '';
     start = end = expression.value.length;
   }
   if (!insertMode && start === end) end = Math.min(expression.value.length, start + text.length);
