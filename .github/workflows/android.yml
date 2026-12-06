@@ -19,9 +19,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      ANDROID_USER_HOME: ${{ runner.temp }}/100ms-android
-      ANDROID_EMULATOR_HOME: ${{ runner.temp }}/100ms-android
-      ANDROID_AVD_HOME: ${{ runner.temp }}/100ms-android/avd
+      ANDROID_USER_HOME: ${{ github.workspace }}/test-results/android-state
+      ANDROID_EMULATOR_HOME: ${{ github.workspace }}/test-results/android-state
+      ANDROID_AVD_HOME: ${{ github.workspace }}/test-results/android-state/avd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
