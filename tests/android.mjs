@@ -17,8 +17,7 @@ const launch = async (restart = false) => {
   let previousPid;
   if (restart) {
     previousPid = (await device.shell('pidof ' + pkg)).toString().trim();
-    await device.shell('input keyevent KEYCODE_HOME');
-    await page.waitForFunction(() => document.hidden, null, { polling: 100 });
+    assert.match((await device.shell('am start -W -a android.intent.action.MAIN -c android.intent.category.HOME')).toString(), /Status:\s*ok/);
     // WebView batches disk writes: allow a background flush grace; this does not test instant-crash durability.
     await new Promise(resolve => setTimeout(resolve, 3000));
     const closed = page.waitForEvent('close');
