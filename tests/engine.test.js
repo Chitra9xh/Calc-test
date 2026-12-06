@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate, formatNumber, toFraction } from '../src/engine.js';
+import { evaluate, evaluateFraction, formatNumber, formatDMS, toFraction, coordinates, countSteps } from '../src/engine.js';
 
 function close(actual, expected, tolerance = 1e-12) {
   assert.equal(typeof actual, 'number');
@@ -21,13 +21,108 @@ test('arithmetic respects grouping, unary signs, factorial, and right-associativ
   ]) close(evaluate(expression), expected);
 });
 
-test('implicit multiplication is explicit-precedence, left-associative multiplication', () => {
+test('implied multiplication binds before explicit multiplication and division', () => {
   close(evaluate('2(3+4)'), 14);
   close(evaluate('(2+1)(4+2)'), 18);
   close(evaluate('2π'), 2 * Math.PI);
-  close(evaluate('6/2(1+2)'), 9);
+  close(evaluate('6/2(1+2)'), 1);
   close(evaluate('sin(30)cos(60)'), .25);
   close(evaluate('2x + x(3)', { variables: { x: 4 } }), 20);
+  close(evaluate('sin30 cos60'), .25);
+  close(evaluate('sin2π', { angle: 'RAD' }), 0);
+  close(evaluate('2²^3'), 64);
+  close(evaluate('2^3²'), 512);
+  close(evaluate('2⁻¹'), .5);
+});
+
+test('fraction entry and exact arithmetic reuse the expression precedence', () => {
+  close(evaluate('2 1/3 + 1/6'), 2.5);
+  close(evaluate('-2 1/3'), -7/3);
+  assert.equal(evaluateFraction('2 1/3 + 1/6'), '5/2');
+  assert.equal(evaluateFraction('2 1/3 + 1/6', { mixed: true }), '2 1/2');
+  assert.equal(evaluateFraction('-(1/3+1/7)/(2/5)'), '-25/21');
+  assert.equal(evaluateFraction('0.1+0.2'), '3/10');
+  assert.equal(evaluateFraction('9007199254740993/9007199254740992'), '9007199254740993/9007199254740992');
+  assert.equal(evaluateFraction('1e-12'), '1/1000000000000');
+  assert.equal(evaluateFraction('6/2(1+2)'), '1');
+  assert.equal(evaluateFraction('frac(1,3)+frac(1,6)'), '1/2');
+  assert.equal(evaluateFraction('Ans+1/6', { ans: 1/3 }), null);
+  assert.equal(evaluateFraction('A/3', { variables: { A: 2 } }), '2/3');
+  assert.equal(evaluateFraction('sqrt(2)'), null);
+  assert.equal(toFraction(-7/3, 1000000, { mixed: true }), '-2 1/3');
+  for (const input of ['1/0', '2 1/0', 'sin(30)+missing', 'sqrt(-1)', '(1+2']) assert.throws(() => evaluateFraction(input));
+  assert.throws(() => evaluateFraction('2^1000000'), /large/);
+});
+
+test('percent contexts, arbitrary logarithms, and display-aware Rnd behave explicitly', () => {
+  close(evaluate('200+10%'), 220); close(evaluate('200-(10%)'), 180);
+  close(evaluate('200*10%'), 20); close(evaluate('percent(660,880)'), 75);
+  close(evaluate('200+10%+5%'), 231); close(evaluate('sin(30)+10%'), .55);
+  close(evaluate('log(8,2)'), 3);
+  close(evaluate('rnd(10/3)*3', { notation: 'fix', digits: 3 }), 9.999);
+  close(evaluate('rnd(12345)', { notation: 'sci', precision: 3 }), 12300);
+  close(evaluate('rnd(1/3)', { notation: 'norm1' }), .3333333333);
+  for (const input of ['log(8,1)', 'log(8,-2)', 'percent(1,0)', 'log(8,2,3)']) assert.throws(() => evaluate(input));
+});
+
+test('angle suffixes, DMS and coordinate conversions honor all angle units', () => {
+  close(evaluate('sin(30°)', { angle: 'RAD' }), .5);
+  close(evaluate('sin((pi/2)r)', { angle: 'DEG' }), 1);
+  close(evaluate('100g'), 90);
+  close(evaluate('12°30\'15"+0°29\'45"'), 13);
+  close(evaluate('dms(-12,30,0)'), -12.5);
+  assert.equal(formatDMS(-12.5), '−12°30′0″');
+  assert.equal(formatDMS(Math.PI / 2, { angle: 'RAD' }), '90°0′0″');
+  assert.equal(formatDMS(1 + 59/60 + 59.9999999/3600), '2°0′0″');
+  assert.deepEqual(coordinates('pol', 3, 4).map(x => Number(x.toFixed(8))), [5, 53.13010235]);
+  assert.deepEqual(coordinates('rec', 5, 100, 'GRAD'), [0, 5]);
+  const seen = [];
+  assert.equal(evaluate('Pol(3,4)', { onCoordinates: (...args) => seen.push(args) }), 5);
+  assert.equal(seen[0][0], 'pol'); close(seen[0][2], 53.13010235415598);
+  close(evaluate('Rec(5,60)'), 2.5);
+  complexClose(evaluate('5∠30', { complex: true }), 5*Math.sqrt(3)/2, 2.5);
+  assert.throws(() => evaluate('dms(2,60,0)'));
+  assert.throws(() => evaluate('Pol(0,0)'), /undefined/);
+});
+
+test('summation scopes x, shares limits, and passes lazy expressions to calculus hooks', () => {
+  assert.equal(evaluate('sum(x^2,1,10)'), 385);
+  assert.equal(evaluate('sum(x,5,1,-2)'), 9);
+  assert.equal(evaluate('sum(sum(x,1,2)+x,1,2)+x', { variables: { x: 10 } }), 19);
+  const lazyFunctions = { sample: (body, [point], options) => evaluate(body, { ...options, variables: { ...options.variables, x: point } }) };
+  assert.equal(evaluate('sum(sample(x^2,x),1,3)', { lazyFunctions }), 14);
+  assert.equal(evaluate('sample(1,5*x;2)', { decimalComma: true, lazyFunctions }), 3);
+  let work = 0;
+  assert.equal(evaluate('sum(x,1,4)', { consumeWork: () => work++ }), 10);
+  assert.equal(work, 4);
+  for (const input of ['sum(x,1,10001)', 'sum(x,1,2,0)', 'sum(x,2,1)', 'sum(x,0.5,2)', 'sum(sum(x,1,100),1,101)']) assert.throws(() => evaluate(input));
+});
+
+test('register adjacency, SI symbols, and regional input remain unambiguous', () => {
+  close(evaluate('2AX+3BY+C+E-e', { variables: { A: 2, B: 3, C: 4, E: 10, X: 5, Y: 6 } }), 88-Math.E);
+  complexClose(evaluate('A+Bi', { complex: true, variables: { A: 2, B: 3 } }), 2, 3);
+  assert.equal(evaluate('2M', { memory: 3 }), 6);
+  assert.equal(evaluate('2M+3m+4μ', { engineeringSymbols: true }), 2000000.003004);
+  assert.equal(evaluate('2*M', { memory: 3, engineeringSymbols: true }), 6);
+  assert.equal(evaluate('log(8;2)+1,5', { decimalComma: true }), 4.5);
+  assert.equal(countSteps('sin(30)+2AX'), 8);
+});
+
+test('FIX SCI Norm engineering regional and complex result settings retain full values', () => {
+  assert.equal(formatNumber(10/3, { notation: 'fix', digits: 3 }), '3.333');
+  assert.equal(formatNumber(0, { notation: 'fix', digits: 2 }), '0.00');
+  assert.equal(formatNumber(2, { notation: 'sci', precision: 3 }), '2.00e+0');
+  assert.equal(formatNumber(.001, { notation: 'norm1' }), '1e-3');
+  assert.equal(formatNumber(.001, { notation: 'norm2' }), '0.001');
+  assert.equal(formatNumber(1e10, { notation: 'norm2' }), '1e+10');
+  assert.equal(formatNumber(9999999999.9, { notation: 'norm2' }), '1e+10');
+  assert.equal(formatNumber(12345, { notation: 'eng', engineeringShift: 1 }), '0.012345e+6');
+  assert.equal(formatNumber(.0000012, { engineeringSymbols: true }), '1.2 μ');
+  assert.equal(formatNumber(12345.5, { decimalComma: true, grouping: true }), '12.345,5');
+  assert.equal(formatNumber({re:3,im:4}, { complexFormat: 'polar', precision: 8 }), '5 ∠ 53.130102°');
+  assert.equal(formatNumber({re:3,im:4}, { complexFormat: 'real' }), '3');
+  assert.equal(formatNumber({re:3,im:4}, { complexFormat: 'imag' }), '4');
+  assert.equal(formatNumber(0, { complexFormat: 'polar' }), '0 ∠ 0°');
 });
 
 test('trig input and inverse output honor DEG, RAD, and GRAD', () => {
@@ -100,10 +195,21 @@ test('domain and numeric-range errors are explicit', () => {
   }
 });
 
+test('strict numerical evaluation rejects underflow without rejecting actual zeros', () => {
+  const strict = { rejectUnderflow: true };
+  for (const expression of ['exp(-1000)', '10^-400', '1e-200*1e-200', '1e-200/1e200', 'frac(1e-200,1e200)', '1e-400', '1e-323%', '1e-200²']) {
+    assert.equal(evaluate(expression), 0, expression);
+    assert.throws(() => evaluate(expression, strict), /underflow/, expression);
+  }
+  for (const expression of ['0*1e-200', '0/1e200', '0^2', 'exp(0)-1', '0e-400']) assert.equal(evaluate(expression, strict), 0, expression);
+  assert.equal(evaluate('5e-324/1', strict), Number.MIN_VALUE);
+  assert.throws(() => evaluate('exp(-1e9*(X-.001)^2)', { ...strict, variables: { X: .001864 } }), /underflow/);
+});
+
 test('malformed expressions and code-like input are never evaluated', () => {
   for (const expression of [
     '', ' ', '1+', '(1+2', '1+2)', '()', '2 3', '1.2.3', '1e-',
-    'sin 30', 'sin()', 'sin(1,2)', 'nCr(1)', 'nCr(1,2,3)', 'log(2,)',
+    'sin()', 'sin(1,2)', 'nCr(1)', 'nCr(1,2,3)', 'log(2,)',
     'unknown(3)', 'globalThis', 'process.exit()', 'constructor.constructor("return 7")()',
     '[1,2]', '1;2', '1/*comment*/2',
   ]) assert.throws(() => evaluate(expression), Error, expression);
