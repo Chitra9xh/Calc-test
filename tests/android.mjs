@@ -12,13 +12,14 @@ assert.equal(devices.length, 1, 'Run with exactly one connected Android test emu
 const device = devices[0];
 device.setDefaultTimeout(30000);
 const errors = [];
-let page;
+let page, cdp;
 const launch = async () => {
   await device.shell('am start -n ' + pkg + '/.MainActivity');
   page = await (await device.webView({ pkg })).page();
   page.on('pageerror', error => errors.push(error.message));
   await page.waitForURL('https://appassets.androidplatform.net/assets/index.html', { waitUntil: 'load' });
   await page.locator('#view-toggle').waitFor();
+  cdp = await page.context().newCDPSession(page);
 };
 try {
   await device.installApk(fileURLToPath(new URL('debug/100MS-debug.apk', output)));
@@ -29,12 +30,29 @@ try {
   assert.ok(await page.locator('#hardware-view').isVisible());
   assert.ok(await page.locator('#install-open').isHidden());
   assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
-  const keys = async (...names) => { for (const name of names) await page.locator('[data-hw-key="' + name + '"]').click(); };
+  const keys = async (...names) => { for (const name of names) {
+    const point = await page.locator('[data-hw-key="' + name + '"]').evaluate(button => {
+      const box = button.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+      return { x, y, inside: box.left >= 0 && box.top >= 0 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1, size: Math.min(box.width,box.height), hit: document.elementFromPoint(x,y)?.closest('[data-hw-key]')?.dataset.hwKey };
+    });
+    assert.ok(point.inside, 'Key must be inside the visible viewport: ' + name);
+    assert.ok(point.size >= 23.9, 'Fitting must preserve the 24px touch target.');
+    assert.equal(point.hit, name, 'The rendered key center must receive the touch.');
+    // CSS zoom can invalidate WebView CDP element quads; dispatch real touch input at the verified DOM point.
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point.x, y: point.y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } };
   const result = async () => (await page.locator('#hw-result .sr-only').textContent()).trim();
   const faceFits = () => ['#hw-expression', '[data-hw-key="equals"]', '#view-toggle'].every(selector => {
     const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
     return top >= 0 && bottom <= innerHeight + 1;
   });
+  console.log('Android layout', JSON.stringify(await page.evaluate(() => ({ width: innerWidth, height: innerHeight, zoom: document.querySelector('#hardware-view').style.zoom, key: document.querySelector('[data-hw-key="5"]').getBoundingClientRect().toJSON() }))));
+  await device.screenshot({ path: fileURLToPath(new URL('android-initial.png', output)) });
+  await page.waitForFunction(faceFits);
+  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-hw-key="5"]' });
+  console.log('WebView key quads', JSON.stringify(await cdp.send('DOM.getContentQuads', { nodeId })));
   await keys('5', 'shift', 'div', '2', 'equals'); assert.equal(await result(), '10');
   await keys('ac', '5', 'shift', 'mul', '2', 'equals'); assert.equal(await result(), '20');
   await keys('ac', '7', 'mul', '8', 'equals'); assert.equal(await result(), '56');
@@ -44,6 +62,7 @@ try {
   await device.screenshot({ path: fileURLToPath(new URL('android-calculator.png', output)) });
   await device.shell('am force-stop ' + pkg);
   await launch();
+  await page.waitForFunction(faceFits);
   await keys('ac', 'rcl', 'negative', 'equals'); assert.equal(await result(), '56');
   await page.locator('#view-toggle').click();
   const input = page.locator('#expression');
