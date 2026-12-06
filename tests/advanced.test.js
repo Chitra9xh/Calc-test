@@ -50,13 +50,33 @@ test('linear regression returns slope, intercept, correlation, and R squared', (
   assert.throws(() => linearRegression([1], [3]), /two pairs/);
 });
 
-test('base conversion validates complete input and retains arbitrary-precision integers', () => {
+test('BASE uses signed widths, two’s complement, and independent conversion overflows', () => {
   assert.deepEqual(convertBase('45', 10), { binary:'101101', octal:'55', decimal:'45', hex:'2D' });
   assert.equal(convertBase('-ff', 16).decimal, '-255');
   assert.equal(convertBase('+000', 10).binary, '0');
-  assert.equal(convertBase('9007199254740993', 10).hex, '20000000000001');
-  assert.equal(convertBase('1'.repeat(256), 2).binary, '1'.repeat(256));
-  for (const [value, base] of [['102',2],['8',8],['FG',16],['1.5',10],['12abc',10],['0xff',16],['',10],['-',10],['1'.repeat(257),2]]) assert.throws(() => convertBase(value,base));
+  assert.deepEqual(convertBase('-1', 10), { binary:'1111111111', octal:'7777777777', decimal:'-1', hex:'FFFFFFFF' });
+  for (const [text, base, value] of [['1000000000',2,-512],['4000000000',8,-536870912],['80000000',16,-2147483648]]) {
+    assert.equal(convertBase(text,base).decimal, String(value));
+  }
+  assert.equal(convertBase('2147483647',10).binary, 'Overflow');
+  assert.equal(convertBase('-2147483648',10).hex, '80000000');
+  for (const [value, base] of [['512',2],['d512',2],['d-513',2],['8000000000',8],['100000000',16],['2147483648',10],['-2147483649',10]]) assert.throws(() => convertBase(value,base));
+});
+
+test('BASE expressions match manual arithmetic, mixed bases, and logical examples', () => {
+  for (const [expression, base, result] of [
+    ['10111+11010',2,'49'], ['7+1',8,'8'], ['1F+1',16,'32'],
+    ['d10+h10+b10+o10',10,'36'], ['h FF + d 1',10,'256'], ['hFFFFFFFF+1',10,'0'],
+    ['1010 and 1100',2,'8'], ['1011 or 11010',2,'27'], ['1010 xor 1100',2,'6'],
+    ['1111 xnor 101',2,'-11'], ['Not(1010)',2,'-11'], ['Neg(101101)',2,'-45'],
+    ['1 or 2 and 0',10,'1'], ['(1 or 2) and 0',10,'0'], ['1 or 2 xor 3',10,'0'],
+    ['2+3*4',10,'14'], ['-7/2',10,'-3'], ['12.9',10,'12'], ['hA.F + d.9',10,'10'],
+    ['Neg(1000000000)',2,'-512'], ['Neg(-2147483648)',10,'-2147483648'],
+  ]) assert.equal(convertBase(expression,base).decimal, result, expression);
+});
+
+test('BASE rejects invalid syntax, unsupported functions, overflow, and unbounded work', () => {
+  for (const [value, base] of [['102',2],['8',8],['FG',16],['12abc',10],['0xff',16],['1e3',10],['',10],['-',10],['1 2',10],['sin(1)',10],['1/0',10],['1+',10],['(1+2',10],['1+2)',10],['2147483647+1',10],['2147483648-1',10],['d-2147483649',10],['b102',10],['.'.repeat(4097),10],['('.repeat(65)+'1'+')'.repeat(65),10]]) assert.throws(() => convertBase(value,base), undefined, value);
   assert.throws(() => convertBase('1',3));
 });
 
