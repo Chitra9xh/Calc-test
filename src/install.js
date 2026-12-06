@@ -3,7 +3,25 @@ const dialog = document.querySelector('#install-dialog');
 const install = document.querySelector('#install-confirm');
 const status = document.querySelector('#offline-status');
 const bundledApp = location.origin === 'https://appassets.androidplatform.net';
-if (bundledApp) document.querySelector('#history-export').hidden = true;
+if (bundledApp) {
+  document.querySelector('#history-export').hidden = true;
+  document.querySelector('.hw-caption').hidden = true;
+  const panel = document.querySelector('#hardware-view');
+  panel.style.marginInline = 'auto';
+  let frame;
+  const fit = () => {
+    panel.style.zoom = ''; panel.style.width = '';
+    if (panel.hidden) return;
+    const box = panel.getBoundingClientRect();
+    const scale = Math.min(1,(innerHeight - document.querySelector('.site-header').offsetHeight - 8) / box.height);
+    const smallestKey = Math.min(...Array.from(panel.querySelectorAll('button'),key => Math.min(key.offsetWidth,key.offsetHeight)));
+    // Ponytail: 24px target floor; shorter windows scroll until a compact keypad is needed.
+    if (scale < 1 && scale * smallestKey >= 24) { panel.style.width = box.width + 'px'; panel.style.zoom = String(scale); }
+  };
+  const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
+  new ResizeObserver(schedule).observe(panel);
+  window.addEventListener('resize',schedule);
+}
 let prompt;
 const standalone = matchMedia('(display-mode: standalone)');
 const sync = () => { open.hidden = bundledApp || standalone.matches || navigator.standalone === true; };

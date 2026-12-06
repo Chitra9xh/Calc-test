@@ -71,7 +71,7 @@ jobs:
           checksum = Path('release/100MS.apk.sha256')
           checksum.write_text(digest + '  100MS.apk\n')
           notes = Path('release/notes.md')
-          notes.write_text(f'# 100MS Android {version}\n\nDownload **100MS.apk** below. Android 8.0 or newer with an updated Android System WebView is required. Open the downloaded APK and follow Android\'s installation prompt.\n\nThe calculator files are bundled for offline use from the first launch. It includes the physical100MS interface, Workspace view, scientific functions, nCr/nPr, and saved memories and drafts. History export remains available on the website.\n\nSource: https://github.com/{repo}/commit/{source}\n\nSHA-256: `{digest}`\n\nThe APK signature is verified against the project\'s retained release certificate.\n')
+          notes.write_text(f'# 100MS Android {version}\n\nDownload **100MS.apk** below. Android 8.0 or newer with an updated Android System WebView is required. Open the downloaded APK and follow Android\'s installation prompt.\n\nThe calculator files are bundled for offline use from the first launch. It includes the physical100MS interface, Workspace view, scientific functions, nCr/nPr, and saved memories and drafts between normal sessions. An immediate force-stop or crash can lose recent edits because Android WebView writes storage asynchronously. History export remains available on the website.\n\nSource: https://github.com/{repo}/commit/{source}\n\nSHA-256: `{digest}`\n\nThe APK signature is verified against the project\'s retained release certificate.\n')
           tag = 'android-v' + version
           existing = subprocess.run(['gh', 'release', 'view', tag], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
           if existing.returncode:

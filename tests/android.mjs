@@ -31,11 +31,16 @@ try {
   assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
   const keys = async (...names) => { for (const name of names) await page.locator('[data-hw-key="' + name + '"]').click(); };
   const result = async () => (await page.locator('#hw-result .sr-only').textContent()).trim();
+  const faceFits = () => ['#hw-expression', '[data-hw-key="equals"]', '#view-toggle'].every(selector => {
+    const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
+    return top >= 0 && bottom <= innerHeight + 1;
+  });
   await keys('5', 'shift', 'div', '2', 'equals'); assert.equal(await result(), '10');
   await keys('ac', '5', 'shift', 'mul', '2', 'equals'); assert.equal(await result(), '20');
   await keys('ac', '7', 'mul', '8', 'equals'); assert.equal(await result(), '56');
   await keys('shift', 'rcl', 'negative');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.waitForFunction(faceFits);
   await device.screenshot({ path: fileURLToPath(new URL('android-calculator.png', output)) });
   await device.shell('am force-stop ' + pkg);
   await launch();
@@ -44,9 +49,21 @@ try {
   const input = page.locator('#expression');
   await input.fill('nCr(10,3)+nPr(5,2)'); await input.press('Enter');
   assert.equal(await page.locator('#result').textContent(), '140');
+  await page.locator('#view-toggle').click();
+  await page.waitForFunction(faceFits);
+  await page.locator('#view-toggle').click();
   await input.fill('12 nCr 3');
-  await device.shell('am force-stop ' + pkg);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('100ms-workspace-v1')).expression), '12 nCr 3');
+  const previousPid = (await device.shell('pidof ' + pkg)).toString().trim();
+  await device.shell('input keyevent KEYCODE_HOME');
+  await page.waitForFunction(() => document.hidden, null, { polling: 100 });
+  // WebView batches disk writes: allow a background flush grace; this does not test instant-crash durability.
+  await new Promise(resolve => setTimeout(resolve, 3000));
+  const closed = page.waitForEvent('close');
+  await device.shell('am kill ' + pkg);
+  await closed;
   await launch();
+  assert.notEqual((await device.shell('pidof ' + pkg)).toString().trim(), previousPid, 'Restart must create a new Android process.');
   assert.equal(await page.locator('#expression').inputValue(), '12 nCr 3');
   await page.locator('#expression').press('Enter'); assert.equal(await page.locator('#result').textContent(), '220');
   await device.screenshot({ path: fileURLToPath(new URL('android-workspace.png', output)) });

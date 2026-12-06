@@ -102,6 +102,7 @@ public final class MainActivity extends Activity {
         if (path.endsWith(".json")) return "application/json";
         return "application/octet-stream";
     }
+    // Ponytail: WebView batches storage writes; immediate termination can lose edits. Use acknowledged durable storage if crash recovery is required.
     @Override public void onPause() { if (web != null) web.onPause(); super.onPause(); }
     @Override public void onResume() { super.onResume(); if (web != null) web.onResume(); }
     @Override public void onDestroy() { if (web != null) web.destroy(); super.onDestroy(); }
