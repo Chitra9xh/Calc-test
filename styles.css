@@ -83,6 +83,9 @@ p, h1, h2, h3 { margin: 0; }
 .source-link { border: 1px solid var(--line); border-radius: 7px; padding: 8px 13px; font-size: 12px; font-weight: 550; background: var(--card); }
 .source-link span { margin-left: 9px; }
 .source-link:hover { border-color: var(--muted); }
+#install-open { min-width: 30px; min-height: 32px; justify-content: center; }
+#install-confirm { margin-top: 12px; }
+#offline-status { color: var(--accent); font-weight: 600; }
 .intro { display: flex; justify-content: space-between; gap: 32px; align-items: center; padding: 31px 0 29px; }
 .eyebrow { font-size: 9px; letter-spacing: 1.7px; font-weight: 650; line-height: 1.5; color: var(--muted); }
 .intro .eyebrow { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
@@ -500,6 +503,9 @@ dialog::backdrop { background: #15201888; backdrop-filter: blur(3px); }
 .hw-caption { margin-top: 17px; text-align: center; color: var(--muted); font-size: 10px; line-height: 1.5; }
 @media (max-width: 560px) {
   #view-toggle { padding: 7px 9px; font-size: 10px; }
+  #install-open span { display: none; }
+  .header-actions { gap: 6px; }
+  .site-header, .hardware-active .site-header { gap: 8px; }
   #guide-open span { display: none; }
   #hardware-view { padding-top: 16px; }
   .hardware-active .site-header { height: 60px; }

@@ -145,6 +145,18 @@ Functions must be finite, real, and sufficiently smooth near the point or across
 
 `localStorage` retains the chosen view, history, memories, Ans, settings, and the current expression/result on this browser. Data is not synchronized between devices. No calculation backend, account requirement, or analytics is added by this project. When storage is blocked, calculations remain available for the session. Use history's bin/Export controls or CLR All to manage saved data.
 
+## Install the web app
+
+Open [100MS](https://chitra9xh.github.io/Calc-test/) online and choose **Install app** in the header. The help panel shows **Offline ready** once the app files have finished saving. You can then reopen the calculator and use both views without a connection; calculation history, memories, and preferences keep using the existing local storage.
+
+- **Android / desktop Chrome or Edge:** use **Install 100MS** when offered, or the browser's Install app menu.
+- **iPhone / iPad:** in Safari choose **Share → Add to Home Screen**, enable **Open as Web App** if shown, then **Add**.
+- **Mac Safari:** choose **File → Add to Dock**. Other browsers may offer a shortcut instead of a standalone app; the website remains available.
+
+Installation is controlled by the browser. The site does not claim installation succeeded until the browser reports it. The built app caches only its own files under its project scope. A complete update waits until all open calculator windows close, then activates on reopening. An incomplete download or asset integrity mismatch leaves the previous offline release usable. Clearing browser/site data removes offline files and saved calculator data; storage is local to that browser or installed app, not synchronized across devices.
+
+The source development server stays network-only so edits remain visible. Offline behavior is tested against the built site and published HTTPS release. Installation guidance follows [MDN's PWA guide](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) and [Apple's web-app instructions](https://support.apple.com/guide/iphone/iphea86e5236/ios).
+
 ## Run, test, and build
 
 Use **Node.js 22+** and npm. The application, local server, numerical tests, and build have no third-party runtime dependencies.
@@ -162,7 +174,7 @@ npm test
 npm run build
 ```
 
-The current suite has **43 numerical/parser test groups and 19 browser check groups**, plus built/live hosting checks. Browser checks use the pinned Playwright test dependency:
+The current suite has **43 numerical/parser groups, one offline-build regression, and 19 browser check groups**, plus built/live hosting checks covering app installability metadata, offline launch/reload, saved memory, and safe service-worker updates. Browser checks use the pinned Playwright test dependency:
 
 ```sh
 npm ci
@@ -175,7 +187,7 @@ TEST_SITE_URL=https://chitra9xh.github.io/Calc-test/ npm run test:live
 
 On Linux, use `npx playwright install --with-deps chromium` if system libraries are missing. To use an existing compatible browser, run `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/absolute/path/to/chromium npm run test:browser`. The browser runner manages its server on port 4175 and writes screenshots to `test-results/`. Hosting checks serve `dist/` under `/Calc-test/`, or verify the specified published HTTPS URL.
 
-The build copies the interface and `src/` into **`dist/`**, suitable for any static host without Node or production npm packages. Relative asset URLs support subdirectory hosting. `deployment.json` records the built commit and SHA-256 asset hashes so live verification can distinguish the intended release from cached content.
+The build copies the interface, manifest, icons, and `src/` into **`dist/`**, suitable for any static host without Node or production npm packages. Relative asset URLs support subdirectory hosting. The build generates `sw.js` from the same content hashes recorded in `deployment.json`; the worker uses them to verify its offline files, and live checks verify the deployed commit and asset hashes.
 
 ## GitHub Pages deployment
 
@@ -192,6 +204,7 @@ For a fork or new repository, an administrator first selects **Settings → Page
 | `index.html`, `styles.css`, `favicon.svg` | Interface, responsive styling, and original project mark |
 | `src/app.js` | Controls, state, forms, memory, history, and persistence |
 | `src/hardware.js` | Physical-layout key actions, LCD rendering, and numbered menus using the shared engine |
+| `src/install.js`, `manifest.webmanifest`, `sw.js`, `icons/` | Native browser installation, scoped offline caching, and app identity |
 | `src/engine.js` | Bounded scientific/complex/rational parser and formatting; no `eval` |
 | `src/advanced.js` | Statistics, BASE, equations, calculus, statements, and SOLVE |
 | `tests/`, `scripts/` | Numerical/browser/hosting checks, local server, and static build |

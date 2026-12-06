@@ -1,8 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { cp, mkdtemp, readFile, appendFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { derivative, integrate, evaluateFormula, evaluateStatements, expressionVariables, solveExpression } from '../src/advanced.js';
 
 const close = (actual, expected, tolerance = 1e-8) => assert.ok(Math.abs(actual - expected) <= tolerance * Math.max(1, Math.abs(expected)), `${actual} ≠ ${expected}`);
+
+test('a worker-only update receives a separate offline release cache', async () => {
+  const temporary = await mkdtemp(join(tmpdir(),'100ms-build-'));
+  try {
+    for (const path of ['scripts','index.html','styles.css','favicon.svg','manifest.webmanifest','icons','src','sw.js']) {
+      await cp(new URL('../'+path,import.meta.url),join(temporary,path),{recursive:true});
+    }
+    const build = async () => {
+      execFileSync(process.execPath,['scripts/build.mjs'],{cwd:temporary,stdio:'pipe'});
+      return (await readFile(join(temporary,'dist/sw.js'),'utf8')).match(/const release = "([a-f0-9]+)";/)[1];
+    };
+    const first = await build();
+    await appendFile(join(temporary,'sw.js'),'\n// Worker-only upgrade regression.\n');
+    assert.notEqual(await build(),first,'A failed new worker must never delete the active worker cache.');
+  } finally { await rm(temporary,{recursive:true,force:true}); }
+});
 
 test('explicit calculus parameters use central differences and composite Simpson panels', () => {
   close(derivative(x => 3*x*x-5*x+2,2,2e-4),7);

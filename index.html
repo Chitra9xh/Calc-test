@@ -7,8 +7,11 @@
   <meta name="description" content="A beautifully practical 100MS scientific calculator. Explore expressions, complex numbers, statistics, equations, number bases, and calculus in one quiet workspace.">
   <title>100MS — A little more clarity.</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./src/app.js"></script>
+  <script type="module" src="./src/install.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#workspace">Skip to calculator</a>
@@ -21,6 +24,7 @@
       </a>
       <nav class="header-actions" aria-label="Main navigation">
         <button type="button" id="view-toggle" aria-pressed="false" aria-controls="hardware-view">100MS view</button>
+        <button type="button" id="install-open" class="text-button" aria-label="Install app" title="Install app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/></svg><span>Install app</span></button>
         <button class="text-button" id="guide-open" aria-label="Quick guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4zM13 7a3 3 0 0 1 3-3h5v14h-4a4 4 0 0 0-4 3"/></svg><span>Quick guide</span></button>
         <span class="header-divider"></span>
         <button id="theme-toggle" class="icon-button" aria-label="Switch to dark theme" title="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg></button>
@@ -216,6 +220,11 @@
     <footer class="site-footer"><p><span class="footer-mark" aria-hidden="true">∑</span> A classic tool. A fresh perspective.</p><p>100MS <span>·</span> Made for curious minds.</p></footer>
   </div>
 
+  <dialog id="install-dialog" aria-labelledby="install-title"><div class="dialog-heading"><div><p class="eyebrow">100MS ON YOUR DEVICE</p><h2 id="install-title">A calculator you can keep.</h2></div><button id="install-close" type="button" class="icon-button" aria-label="Close installation help">×</button></div><div class="guide-content">
+    <section><p>Install 100MS for an app icon and its own window. Both calculator views and your saved calculations remain available.</p><button id="install-confirm" type="button" class="primary-button" hidden>Install 100MS</button></section>
+    <section><h3>Choose your device</h3><p><b>Android or desktop Chrome / Edge:</b> use the browser’s Install app option. The install button above appears when your browser offers it.</p><p><b>iPhone / iPad:</b> open in Safari, choose Share → Add to Home Screen, enable Open as Web App if shown, and tap Add.</p><p><b>Mac Safari:</b> choose File → Add to Dock. Other browsers may offer only a shortcut; you can always use the website.</p></section>
+    <section><h3>Ready without a connection</h3><p id="offline-status" role="status">Keep this page open online while the calculator is saved for offline use.</p><p>Your saved data stays in this browser or installed app on this device. Clearing its site data removes saved calculations and offline files. Updates are downloaded online and take effect after all 100MS windows close and reopen.</p></section>
+  </div></dialog>
   <dialog id="guide-dialog" aria-labelledby="guide-title"><div class="dialog-heading"><div><p class="eyebrow">GET TO KNOW YOUR WORKSPACE</p><h2 id="guide-title">A few keys to clarity.</h2></div><button id="guide-close" class="icon-button" aria-label="Close guide">×</button></div><div class="guide-content">
     <section><h3>100MS view</h3><p>Use the header's <b>100MS view / Workspace view</b> button to switch. Phones open in 100MS view unless you have saved another choice. The two-line LCD is read-only; enter with the calculator keys, edit with Replay and DEL, and use SHIFT or ALPHA for the next key's alternate function.</p><p><b>MODE</b> cycles COMP/CMPLX, SD/REG/BASE, EQN, angle, number-format, and display pages. Choose the number shown; Replay Left/Right changes pages. <b>SHIFT → MODE</b> opens CLR: choose Mcl (Scl in statistics), Mode, or All, then <b>=</b> to confirm or AC to cancel. For variables, ALPHA followed by (−), °′″, hyp, sin, cos, or tan enters A–F respectively; ), comma, and M+ enter X, Y, and M. ALPHA → CALC enters an equation's equals sign.</p><p><b>SHIFT → =</b> evaluates a percentage immediately: 1500 × 12 SHIFT → = gives 180. After a multiplication percentage, + or − adds it to or subtracts it from the starting value.</p><p><b>CALC</b> prompts for each variable; enter its value and press <b>=</b>. Press CALC again to repeat. For <b>SOLVE</b>, SHIFT → CALC opens those prompts. Enter known values and move with = or Replay; at the unknown's prompt, enter an initial guess and press <b>SHIFT → CALC again</b> to solve for that variable.</p><p>For SD, press MODE twice, then 1; enter data with <b>M+ (DT)</b>. SHIFT → 1 opens S-SUM, SHIFT → 2 opens S-VAR, and SHIFT → 3 opens DISTR. For EQN, press MODE three times, then 1; select 2/3 unknowns, or Replay Right for polynomial Degree. Enter coefficients with = and press = again for each solution. In CMPLX (MODE, 2), <b>ENG</b> enters i and <b>SHIFT → =</b> switches the displayed components.</p></section>
     <section><h3>Workspace expressions and scientific tools</h3><p>Type or use the keypad. <kbd>Enter</kbd> or <b>=</b> evaluates; <kbd>Escape</kbd> clears; INS switches insertion/overwrite. More functions includes hyperbolic math, <code>rnd(10/3)</code>, <code>log(8,2)</code>, <code>sum(x^2,1,5)</code>, and equation <b>=</b> insertion. Powers associate right to left; implied multiplication binds before division: <code>6/2(1+2)=1</code>. The square/cube/reciprocal keys are postfix operations.</p></section>
