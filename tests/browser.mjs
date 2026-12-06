@@ -169,14 +169,16 @@ try {
   const downloadPromise = page.waitForEvent('download'); await page.locator('#history-export').click();
   const download = await downloadPromise; assert.equal(download.suggestedFilename(), '100ms-calculation-history.txt');
   await page.locator('#theme-toggle').click();
+  await input.fill('42+8');
   await page.reload({ waitUntil: 'networkidle' });
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark'); assert.equal(await result(), '42');
+  assert.equal(await input.inputValue(),'42+8'); await input.press('Enter'); assert.equal(await result(),'50');
   assert.ok(Number(await page.locator('#history-count').textContent()) > 0);
   await page.screenshot({ path: fileURLToPath(new URL('dark.png', screenshots)), fullPage: true });
   await page.locator('#theme-toggle').click(); await page.locator('#history-clear').click();
   assert.equal(await page.locator('#history-count').textContent(), '0');
   assert.ok(await page.locator('#history-export').isDisabled());
-  check('History recall/export/clear, modal keyboard behavior, theme, and persistence');
+  check('History recall/export/clear, modal keyboard behavior, theme, and pending-input persistence');
 
   await page.locator('.workspace-settings summary').click();
   assert.equal(await calculate('2 1/3+1/6'), '2.5');
