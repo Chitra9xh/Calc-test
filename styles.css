@@ -432,8 +432,12 @@ dialog::backdrop { background: #15201888; backdrop-filter: blur(3px); }
 .hw-series > span { justify-self: end; font-size: clamp(10px, 2.7vw, 12px); }
 .hw-lcd { position: relative; height: clamp(104px, 28vw, 122px); margin-top: 12px; padding: 4px 9px 5px; border: 7px solid #424940; border-radius: 11px; background: linear-gradient(135deg, #b9d0ca, #d1e4e1 40%, #c2d9d8); color: #172923; box-shadow: 0 1px 1px #a5ac9c88, 0 -2px 5px #252a2499, inset 0 2px 5px #3c5c5a66; }
 #hw-indicators { min-height: 11px; height: 11px; overflow: hidden; white-space: pre; text-align: right; font: 700 9px/11px Arial, sans-serif; letter-spacing: 1px; }
-#hw-expression { display: block; width: 100%; min-width: 0; height: 30px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: 25px/30px 'Courier New', monospace; letter-spacing: -.8px; }
-#hw-expression:focus-visible { outline: 2px solid #526f69; outline-offset: 1px; }
+#hw-expression { display: block; width: 100%; min-width: 0; height: 30px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: transparent; caret-color: transparent; font: 25px/30px 'Courier New', monospace; letter-spacing: -.8px; }
+#hw-expression:focus { outline: none; }
+#hw-expression::selection { background: transparent; color: transparent; }
+#hw-matrix { position: absolute; top: 15px; left: 9px; width: calc(100% - 18px); height: 30px; fill: currentColor; stroke: none; pointer-events: none; }
+.hw-matrix-cursor { visibility: hidden; }
+#hw-matrix.hw-editing .hw-matrix-cursor, #hw-expression:focus-visible + #hw-matrix .hw-matrix-cursor { visibility: visible; }
 #hw-result { display: block; width: 100%; height: calc(100% - 41px); overflow: hidden; text-align: right; white-space: nowrap; font: 43px/1 'Courier New', monospace; letter-spacing: -2px; }
 #hw-result svg { display: block; width: 100%; height: 100%; fill: currentColor; stroke: none; }
 #hw-menu { position: absolute; z-index: 2; inset: 17px 7px 4px; padding: 2px; overflow: hidden; background: #c8deda; color: #172923; white-space: pre; font: clamp(14px, 4.1vw, 19px)/1.7 'Courier New', monospace; letter-spacing: -.5px; }

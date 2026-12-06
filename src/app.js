@@ -36,6 +36,7 @@ const state = {
   x: typeof stored.x === 'string' ? stored.x.slice(0, 100) : '0',
   history: Array.isArray(stored.history) ? stored.history.filter(item => item && typeof item.expression === 'string' && item.expression.length <= 1000 && validValue(item.value) && ['scientific', 'complex', 'base'].includes(item.mode) && ['DEG', 'RAD', 'GRAD'].includes(item.angle)).slice(0, 50) : [],
   justEvaluated: !!stored.justEvaluated,
+  hardwarePercent: stored.hardwarePercent === true,
 };
 let shifted = false;
 let fraction = false;
@@ -57,6 +58,7 @@ function persist() {
 }
 
 function toast(message) {
+  if (document.body.classList.contains('hardware-active')) { $('#hw-announcement').textContent=message; return; }
   clearTimeout(toastTimer);
   $('#toast').textContent = message;
   $('#toast').hidden = false;
@@ -207,7 +209,8 @@ function focusExpression(position = expression.value.length) {
   expression.setSelectionRange(position, position);
 }
 
-function markEdited() {
+function markEdited(hardwarePercent = document.body.classList.contains('hardware-active')) {
+  state.hardwarePercent = hardwarePercent === true;
   fraction = false; dmsDisplay = false; component = false; exactFraction = null; clearFlow();
   historyIndex = -1;
   stepCount();
@@ -237,22 +240,22 @@ function readX() {
   if (!text) throw new Error('Enter a value for X under More functions.');
   return evaluate(text, { ...formatOptions(), angle: state.angle, ans: state.ans, memory: state.memory, variables: state.registers, complex: state.mode === 'complex' });
 }
-function options(text = expression.value, bindX = false) {
+function options(text = expression.value, bindX = false, hardwarePercent = false) {
   if (classicLimits() && countSteps(text) > 79) throw new Error('Classic input allows 79 steps. Shorten the expression or turn off Classic limits.');
   const decimalComma = !document.body.classList.contains('hardware-active') && state.decimalComma;
   const names = text.trim() ? expressionVariables(text,{decimalComma}) : [];
   if (classicLimits() && state.mode === 'complex' && names.some(name => 'DEFXY'.includes(name))) throw new Error('Classic CMPLX uses A, B, C, and M. Turn off Classic limits to use other registers.');
   const variables = { ...state.registers, M: cloneValue(state.memory) };
   if (!bindX && names.includes('X')) variables.X = readX();
-  return { ...formatOptions(), decimalComma, angle: state.angle, ans: state.ans, memory: state.memory, variables, complex: state.mode === 'complex' };
+  return { ...formatOptions(), decimalComma, hardwarePercent, angle: state.angle, ans: state.ans, memory: state.memory, variables, complex: state.mode === 'complex' };
 }
-function calculate(advance = false) {
+function calculate(advance = false, onPercent) {
   if (!expression.value.trim()) { focusExpression(); return state.value; }
   if (!calculationError && (state.justEvaluated || !advance && sequence && sequenceIndex > 0)) return state.value;
   try {
     if (!sequence) {
-      const inputOptions = options();
-      sequence = { source: expression.value, options: inputOptions, steps: evaluateStatements(expression.value, inputOptions) };
+      const inputOptions = options(expression.value,false,state.hardwarePercent);
+      sequence = { source: expression.value, options: inputOptions, steps: evaluateStatements(expression.value, { ...inputOptions, onPercent }) };
       sequenceIndex = 0;
     }
     const step = sequence.steps[sequenceIndex++];
@@ -276,6 +279,7 @@ function calculate(advance = false) {
 
 function clearExpression() {
   expression.value = '';
+  state.hardwarePercent = false;
   clearFlow(); exactFraction = null; dmsDisplay = false; component = false; stepCount();
   state.value = 0;
   fraction = false;
@@ -360,6 +364,7 @@ function action(name) {
 
 function recallHistory(index) {
   const entry = state.history[index]; if (!entry) return;
+  state.hardwarePercent = entry.context?.hardwarePercent === true;
   setMode(entry.mode); setAngle(entry.angle); clearFlow();
   if (entry.context) {
     state.decimalComma = entry.context.decimalComma === true; state.engineeringSymbols = entry.context.engineeringSymbols === true;
@@ -506,7 +511,7 @@ $('#calc-form').addEventListener('submit', event => {
   event.preventDefault(); $('#calc-dialog-error').hidden = true;
   try {
     const inputs = Object.fromEntries($$('#calc-variables input').filter(input => !input.disabled).map(input => [input.dataset.variable, evaluateFormula(input.value, { ...options('', true), complex: state.mode === 'complex' })]));
-    const context = { ...options(calcFormula, true), variables: { ...state.registers, ...inputs }, memory: inputs.M ?? state.memory };
+    const context = { ...options(calcFormula, true, state.hardwarePercent), variables: { ...state.registers, ...inputs }, memory: inputs.M ?? state.memory };
     if (dialogOperation === 'solve') {
       const name = $('#solve-variable').value;
       const answer = solveExpression(calcFormula, numberField($('#solve-guess'), 'an initial guess'), name, context);
@@ -589,12 +594,12 @@ $('#power-dialog').addEventListener('cancel', event => { event.preventDefault();
 for (const event of ['pointerdown','keydown']) document.addEventListener(event,activity,{passive:true});
 $('#history-copy').addEventListener('click', () => {
   const selected = state.history[Math.max(0,historyIndex)]; if (!selected) return;
-  const records = state.history.slice(0,Math.max(0,historyIndex)+1).filter(item => item.mode === selected.mode && (selected.mode === 'base' ? item.base === selected.base : item.angle === selected.angle && !!item.context?.decimalComma === !!selected.context?.decimalComma && !!item.context?.engineeringSymbols === !!selected.context?.engineeringSymbols)).reverse();
+  const records = state.history.slice(0,Math.max(0,historyIndex)+1).filter(item => item.mode === selected.mode && (selected.mode === 'base' ? item.base === selected.base : item.angle === selected.angle && !!item.context?.decimalComma === !!selected.context?.decimalComma && !!item.context?.engineeringSymbols === !!selected.context?.engineeringSymbols && !!item.context?.hardwarePercent === !!selected.context?.hardwarePercent)).reverse();
   const text = records.map(item => item.expression).join(':');
   if (text.length > 1000 || (classicLimits() && countSteps(text) > 79)) { toast('Selected replay exceeds the input limit. Recall a newer row first.'); return; }
   setMode(selected.mode);
   if (selected.mode === 'base') { $('#base-input').value = text; $('#base-from').value = selected.base; $('#base-input').focus(); }
-  else { expression.value = text; markEdited(); focusExpression(); }
+  else { expression.value = text; markEdited(selected.context?.hardwarePercent === true); focusExpression(); }
   persist();
 });
 

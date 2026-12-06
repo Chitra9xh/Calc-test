@@ -389,6 +389,10 @@ export function evaluate(expression, options = {}) {
     }
     if (token.type === '+' || token.type === '-') {
       const value = parse(45);
+      if (token.type === '-' && lastPercent) {
+        const key = own(lastPercent, 'operand') ? 'operand' : 'base';
+        lastPercent = { [key]: negate(lastPercent[key]) };
+      }
       return token.type === '-' ? negate(value) : value;
     }
     if (token.type === '(') {
@@ -499,8 +503,9 @@ export function evaluate(expression, options = {}) {
         if (70 < minimum) break;
         take();
         if (options.exact && token.type === '!') return noFraction();
+        percent = token.type === '%' ? { operand: left } : false;
         left = token.type === '!' ? factorial(left) : divide(left, 100, options.rejectUnderflow);
-        percent = token.type === '%'; continue;
+        continue;
       }
       const implicit = token.type === '(' || token.type === 'name';
       const operation = implicit ? '*' : token.type === 'combination' ? token.value : token.type;
@@ -509,7 +514,14 @@ export function evaluate(expression, options = {}) {
       if (!implicit) take();
       const right = parse(operation === '^' || operation === 'ⁿ√' ? priority : priority + 1);
       if (options.exact && ['ncr', 'npr'].includes(operation)) return noFraction();
-      const adjusted = lastPercent && ['+', '-'].includes(operation) ? multiply(left, right, options.rejectUnderflow) : right;
+      const percentage = lastPercent?.operand;
+      percent = options.hardwarePercent && percentage !== undefined && operation === '*' ? { base: left } : false;
+      if (options.hardwarePercent && percentage !== undefined && ['+', '-', '/'].includes(operation)) {
+        const numerator = operation === '/' ? left : add(left, operation === '+' ? percentage : negate(percentage));
+        left = multiply(divide(numerator, percentage, options.rejectUnderflow), 100, options.rejectUnderflow);
+        continue;
+      }
+      const adjusted = percentage !== undefined && ['+', '-'].includes(operation) ? multiply(left, right, options.rejectUnderflow) : right;
       switch (operation) {
         case '+': left = add(left, adjusted); break;
         case '-': left = add(left, negate(adjusted)); break;
@@ -521,7 +533,6 @@ export function evaluate(expression, options = {}) {
         case 'npr': left = combinatoric(left, right, true); break;
         case '∠': left = call('polar', [left, right]); break;
       }
-      percent = false;
     }
     depth--;
     lastPercent = percent;
@@ -530,6 +541,7 @@ export function evaluate(expression, options = {}) {
 
   const result = parse(0);
   if (peek().type !== 'end') fail(`Unexpected “${peek().value}”. Check operators and parentheses.`);
+  if (options.hardwarePercent) options.onPercent?.(lastPercent?.base ?? null);
   return checked(result);
 }
 

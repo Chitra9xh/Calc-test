@@ -58,6 +58,16 @@ test('percent contexts, arbitrary logarithms, and display-aware Rnd behave expli
   close(evaluate('200+10%'), 220); close(evaluate('200-(10%)'), 180);
   close(evaluate('200*10%'), 20); close(evaluate('percent(660,880)'), 75);
   close(evaluate('200+10%+5%'), 231); close(evaluate('sin(30)+10%'), .55);
+  for (const [input, expected] of [['1500*12%',180], ['660/880%',75], ['300+500%',160], ['46-40%',15], ['(40+6)-(20*2)%',15], ['300+(-500)%',40]]) close(evaluate(input,{hardwarePercent:true}),expected);
+  for (const [input, sign, expected] of [['(2500*15%)','+',2875], ['3500*25%','-',2625]]) {
+    let base;
+    const value = evaluate(input,{hardwarePercent:true,onPercent:amount=>{base=amount;}});
+    close(evaluate('A'+sign+'B',{variables:{A:base,B:value}}),expected);
+  }
+  let percentageBase;
+  evaluate('sqrt(2500*16%)',{hardwarePercent:true,onPercent:base=>{percentageBase=base;}});
+  assert.equal(percentageBase,null);
+  assert.throws(() => evaluate('46-0%',{hardwarePercent:true}), /zero/);
   close(evaluate('log(8,2)'), 3);
   close(evaluate('rnd(10/3)*3', { notation: 'fix', digits: 3 }), 9.999);
   close(evaluate('rnd(12345)', { notation: 'sci', precision: 3 }), 12300);

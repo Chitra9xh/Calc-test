@@ -27,8 +27,9 @@ The header's **100MS view / Workspace view** button switches interfaces. Phones 
 | Keys / mode | Workflow |
 | --- | --- |
 | MODE | Press repeatedly for COMP/CMPLX; SD/REG/BASE; EQN; Deg/Rad/Gra; Fix/Sci/Norm; display/contrast. Select the displayed number; Replay Left/Right changes menu pages. |
-| SHIFT → MODE (CLR) | Select Scl, Mode, or All; press `=` to confirm or AC to cancel. |
+| SHIFT → MODE (CLR) | Select Mcl (Scl in statistics), Mode, or All; press `=` to confirm or AC to cancel. |
 | ALPHA → key | `(−)`→A, `°′″`→B, `hyp`→C, `sin`→D, `cos`→E, `tan`→F, `)`→X, `,`→Y, `M+`→M. ALPHA → CALC inserts an equation's `=`. |
+| SHIFT → `=` in COMP | Evaluate a physical percentage immediately: `1500 × 12 SHIFT =` gives `180`; `660 ÷ 880 SHIFT =` gives `75`. After `2500 × 15 SHIFT =`, press `+` for `2875` or `−` for `2125`. |
 | CALC | Enter a formula, press CALC, and enter each prompted value followed by `=`. Press CALC again to substitute another set of values. |
 | SHIFT → CALC (SOLVE) | Enter an equation or expression equal to zero. The first SHIFT → CALC opens variable prompts; enter known values and use `=` or Replay to advance. At the desired unknown's prompt, enter an initial guess and press SHIFT → CALC **again** to solve for that selected variable. |
 | SD / REG | MODE twice, then `1` for SD or `2` for REG. Enter an observation (or `x,y` pair), then M+ (DT) to save it; SHIFT → comma enters a frequency separator. SHIFT → `1` opens S-SUM, SHIFT → `2` opens S-VAR and regression results, and SHIFT → `3` opens DISTR in SD. Select a statistic, then `=` to evaluate it. |
@@ -37,9 +38,9 @@ The header's **100MS view / Workspace view** button switches interfaces. Phones 
 
 This is a functional browser recreation of the face and key menus using the existing calculation engine, not a ROM emulator or a digital twin of the hardware. Firmware-level numerical bit patterns and undocumented register overwrites are not reproduced; the numerical limits below still apply. The workspace retains the full forms, data editor, and history controls described in the following sections.
 
-## Enter calculations
+## Enter calculations in Workspace view
 
-Type an expression, then press **Enter** or **=**. Functions use parentheses and comma-separated arguments in Dot mode. In Comma mode, use a decimal comma and semicolons between arguments: `1,5+2,25` and `log(8;2)`. Statistical datasets always use dot decimals and semicolon frequencies, regardless of display locale.
+The expressions below use Workspace view. Type an expression, then press **Enter** or **=**. Functions use parentheses and comma-separated arguments in Dot mode. In Comma mode, use a decimal comma and semicolons between arguments: `1,5+2,25` and `log(8;2)`. Statistical datasets always use dot decimals and semicolon frequencies, regardless of display locale.
 
 | Expression or action | Result / behavior |
 | --- | --- |

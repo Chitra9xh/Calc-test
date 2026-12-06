@@ -10,8 +10,8 @@ export function initHardware(api) {
   const basic = { lparen:'(', rparen:')', comma:',', decimal:'.', mul:'*', div:'/', add:'+', sub:'-', negative:'-', square:'²', cube:'³', reciprocal:'⁻¹', power:'^', sqrt:'sqrt(', log:'log(', ln:'ln(', integral:'integral(', ans:'Ans', exp:'*10^' };
   let active = false, off = false, shift = false, alpha = false, hyperbolic = false, insertMode = false;
   let entry = '', cursor = 0, evaluated = false, menu = null, prompt = null, error = '', label = '';
-  let memoryAction = '', mode = 'COMP', base = 10, component = false, historyIndex = -1, review = null, roots = null, calcRepeat = null, baseSource = '';
-  const context = () => ({ ...api.options('',true), decimalComma:false, complex:mode === 'CMPLX' });
+  let memoryAction = '', mode = 'COMP', base = 10, component = false, historyIndex = -1, review = null, roots = null, calcRepeat = null, baseSource = '', complexOverride = null, percentageBase = null;
+  const context = () => ({ ...api.options('',true,true), decimalComma:false, complex:mode === 'CMPLX' });
   const baseExpression = source => source.replace(/\bAns\b/g,()=>{
     if (typeof state.ans !== 'number') throw new Error('BASE requires a real answer.');
     return '(d'+Math.trunc(state.ans)+')';
@@ -20,12 +20,55 @@ export function initHardware(api) {
   const formatted = value => formatNumber(value,{ ...api.formatOptions(), notation:state.notation === 'auto' ? 'norm1' : state.notation, precision:state.notation === 'sci' ? state.precision : 10, complexFormat:'rectangular' });
   const notify = message => { $('#hw-announcement').textContent = message; };
 
-  function compile(source) {
-    if (state.fractionFormat === 'improper' && /\d+⌟\d+⌟\d+/.test(source)) throw new Error('Mixed fractions require ab/c display setup.');
+  function compile(source,finish=true) {
+    if (finish && state.fractionFormat === 'improper' && /\d+⌟\d+⌟\d+/.test(source)) throw new Error('Mixed fractions require ab/c display setup.');
     const text = source.replace(/(\d+)⌟(\d+)⌟(\d+)/g,'($1+$2/$3)').replace(/(\d+)⌟(\d+)/g,'frac($1,$2)');
+    if (!finish) return text;
     // The hardware permits omitted closing parentheses at the end of an entry.
     const balance = [...text].reduce((n,c) => n + (c === '(' ? 1 : c === ')' ? -1 : 0),0);
     return text + ')'.repeat(Math.max(0,balance));
+  }
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const matrix = document.createElementNS(svgNS,'svg'); matrix.id='hw-matrix';
+  matrix.setAttribute('viewBox','0 0 72 8'); matrix.setAttribute('preserveAspectRatio','none');
+  matrix.setAttribute('aria-hidden','true'); matrix.setAttribute('focusable','false'); screen.after(matrix);
+  // Five columns of seven bits per glyph; display aliases leave the input and its cursor offsets intact.
+  const glyphs = {
+    ' ':'0000000000','0':'3e5149453e','1':'00427f4000','2':'4261514946','3':'2141454b31',
+    '4':'1814127f10','5':'2745454539','6':'3c4a494930','7':'0171090503','8':'3649494936','9':'064949291e',
+    A:'7e1111117e',B:'7f49494936',C:'3e41414122',D:'7f4141221c',E:'7f49494941',F:'7f09090901',
+    G:'3e4149497a',H:'7f0808087f',I:'00417f4100',J:'2040413f01',K:'7f08142241',L:'7f40404040',
+    M:'7f020c027f',N:'7f0408107f',O:'3e4141413e',P:'7f09090906',Q:'3e4151215e',R:'7f09192946',
+    S:'4649494931',T:'01017f0101',U:'3f4040403f',V:'1f2040201f',W:'3f4038403f',X:'6314081463',Y:'0708700807',Z:'6151494543',
+    a:'2054545478',b:'7f48444438',c:'3844444420',d:'384444487f',e:'3854545418',f:'087e090102',
+    g:'0c5252523e',h:'7f08040478',i:'00447d4000',j:'2040443d00',k:'7f10284400',l:'00417f4000',
+    m:'7c04180478',n:'7c08040478',o:'3844444438',p:'7c14141408',q:'081414187c',r:'7c08040408',
+    s:'4854545420',t:'043f444020',u:'3c4040207c',v:'1c2040201c',w:'3c4030403c',x:'4428102844',y:'0c5050503c',z:'4464544c44',
+    '+':'08083e0808','−':'0808080808','×':'2214081422','÷':'08082a0808','^':'0402010204',
+    '(':'001c224100',')':'0041221c00','.':'0060600000',',':'0050300000',':':'0036360000',';':'0056360000',
+    '=':'1414141414','!':'00005f0000','?':'0201510906','%':'2313086462','π':'047c047c04','√':'0810201f01','∫':'40403e0101',
+    '⌟':'404040407f','∠':'4030282440','°':'0609090600','′':'0003020000','″':'0300030000',
+    '²':'1d15170000','³':'15151f0000','⁻':'0202020000','¹':'021f000000','ⁿ':'1e021c0000','μ':'7c40403c40'
+  };
+  const displayAliases = {'*':'×','/':'÷','-':'−',pi:'π',sqrt:'√',integral:'∫'};
+  function matrixLine(text,position,editing) {
+    matrix.toggleAttribute('hidden',!!(off || menu || error));
+    if (off || menu || error) return;
+    const cells = Array.from(text.matchAll(/integral(?=\()|sqrt(?=\()|pi|[\s\S]/gu), match => [displayAliases[match[0]] || match[0],match.index+match[0].length]);
+    const caret = cells.filter(([,end])=>end<=position).length, start = Math.max(0,caret-11);
+    let dots = '';
+    for (const [index,[char]] of cells.slice(start,start+12).entries()) {
+      const glyph = glyphs[char] || glyphs['?'];
+      for (let column=0;column<5;column++) {
+        const bits = parseInt(glyph.slice(column*2,column*2+2),16);
+        for (let row=0;row<7;row++) if (bits & 1<<row) dots += `M${index*6+column} ${row}h.84v.84h-.84z`;
+      }
+    }
+    const ink = document.createElementNS(svgNS,'path'); ink.setAttribute('d',dots);
+    const marker = document.createElementNS(svgNS,'path'); marker.setAttribute('class','hw-matrix-cursor');
+    marker.setAttribute('d',`M${(caret-start)*6} 7.15h5v.65h-5z`);
+    matrix.replaceChildren(ink,marker); matrix.classList.toggle('hw-editing',editing);
   }
 
   function digits(text) {
@@ -35,7 +78,6 @@ export function initHardware(api) {
     if (!text) return;
     const match = text.match(/^(-?[\d.,]+)(?:e([+-]?\d+))?$/i);
     if (!match) { const literal = document.createElement('span'); literal.className = 'hw-literal-result'; literal.textContent = text; literal.setAttribute('aria-hidden','true'); output.append(literal); return; }
-    const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS,'svg'); svg.setAttribute('aria-hidden','true'); svg.setAttribute('preserveAspectRatio','xMaxYMid meet');
     const paths = ['4,1 23,1 20,5 7,5','24,3 24,21 20,18 20,7','24,25 24,43 20,39 20,28','4,45 23,45 20,41 7,41','2,25 6,28 6,39 2,43','2,3 6,7 6,18 2,21','4,23 7,20 20,20 23,23 20,26 7,26'];
     const segments = {0:'012345',1:'12',2:'01346',3:'01236',4:'1256',5:'02356',6:'023456',7:'012',8:'0123456',9:'012356','-':'6'};
@@ -57,9 +99,11 @@ export function initHardware(api) {
 
   function render() {
     if (!active) return;
-    $('#hw-indicators').textContent = off ? '' : [shift && 'S', alpha && 'A', memoryAction && memoryAction.toUpperCase(), hyperbolic && 'HYP', mode !== 'COMP' && mode, state.memory !== 0 && 'M', mode === 'BASE' ? ({2:'b',8:'o',10:'d',16:'h'})[base] : ({DEG:'D',RAD:'R',GRAD:'G'})[state.angle], ['fix','sci'].includes(state.notation) && state.notation.toUpperCase(), mode !== 'BASE' && state.engineeringSymbols && 'ENG', component && (state.complexFormat === 'polar' ? '∠' : 'i'), insertMode && 'INS', !evaluated && countSteps(entry) >= 73 && '▧', state.history.length > 0 && '▲', historyIndex > 0 && '▼'].filter(Boolean).join('  ');
+    const complexFormat = complexOverride || state.complexFormat;
+    $('#hw-indicators').textContent = off ? '' : [shift && 'S', alpha && 'A', memoryAction && memoryAction.toUpperCase(), hyperbolic && 'HYP', mode !== 'COMP' && mode, state.memory !== 0 && 'M', mode === 'BASE' ? ({2:'b',8:'o',10:'d',16:'h'})[base] : ({DEG:'D',RAD:'R',GRAD:'G'})[state.angle], ['fix','sci'].includes(state.notation) && state.notation.toUpperCase(), mode !== 'BASE' && state.engineeringSymbols && 'ENG', component && (complexFormat === 'polar' ? '∠' : 'i'), insertMode && 'INS', !evaluated && countSteps(entry) >= 73 && '▧', state.history.length > 0 && '▲', historyIndex > 0 && '▼'].filter(Boolean).join('  ');
     screen.value = off ? '' : prompt ? prompt.names[prompt.index] + '?' : label || entry;
     if (!prompt && !label) { screen.setSelectionRange(cursor,cursor); screen.scrollLeft = Math.max(0,(cursor-11) * parseFloat(getComputedStyle(screen).fontSize) * .61); }
+    matrixLine(screen.value,prompt || label ? screen.value.length : evaluated ? 0 : cursor,!evaluated && !prompt && !label);
     screen.classList.toggle('hw-cursor-warning',!evaluated && countSteps(entry) >= 73);
     $('#hw-indicators').closest('.hw-lcd')?.style.setProperty('filter','contrast(' + state.contrast + '%)');
     let result = $('#result').textContent;
@@ -70,7 +114,7 @@ export function initHardware(api) {
     }
     else if (mode === 'CMPLX' || roots && typeof state.value !== 'number') {
       const z = typeof state.value === 'number' ? {re:state.value,im:0} : state.value;
-      result = formatted(state.complexFormat === 'polar' ? component ? (z.re || z.im ? evaluate('arg(z)',{angle:state.angle,complex:true,variables:{z}}) : 0) : Math.hypot(z.re,z.im) : component ? z.im : z.re);
+      result = formatted(complexFormat === 'polar' ? component ? (z.re || z.im ? evaluate('arg(z)',{angle:state.angle,complex:true,variables:{z}}) : 0) : Math.hypot(z.re,z.im) : component ? z.im : z.re);
     }
     digits(off || menu || error ? '' : result);
     menuScreen.hidden = off || !menu && !error;
@@ -95,21 +139,23 @@ export function initHardware(api) {
   }
   function pick(kind,pages,index=0) { menu = {kind,pages,index}; shift = alpha = false; render(); }
   function setting(id,value) {
+    if (id==='complex-format') { complexOverride=null; component=false; }
     const control = $('#' + id); if (control.type === 'checkbox') control.checked = value; else control.value = value;
     control.dispatchEvent(new Event('change',{bubbles:true})); api.syncSettings();
   }
   function publish(value,text='') { api.publish(value); label = text; evaluated = true; component = false; }
-  function resetEntry() { entry = ''; cursor = 0; evaluated = false; label = ''; error = ''; review = roots = calcRepeat = null; baseSource=''; api.clearExpression(); }
+  function resetEntry() { entry = ''; cursor = 0; evaluated = false; label = ''; error = ''; review = roots = calcRepeat = percentageBase = null; baseSource=''; complexOverride=null; api.clearExpression(); }
   function write(text) {
+    percentageBase = null;
     if (prompt) {
       if (prompt.fresh) { prompt.input = ''; prompt.fresh = false; }
       if (prompt.input.length + text.length > 79) throw new Error('79 steps maximum.');
       prompt.input += text; return;
     }
-    if (evaluated) { entry = /^[+*/^!%²³⁻∠ⁿ]/.test(text) || /^\s*(?:n[PC]r|and|or|xor|xnor)\b/.test(text) || text === '-' ? 'Ans' : ''; cursor = entry.length; evaluated = false; roots = null; }
+    if (evaluated) { entry = /^[+*/^!%²³⁻∠ⁿ]/.test(text) || /^\s*(?:n[PC]r|and|or|xor|xnor)\b/.test(text) || ['-','°','r','g'].includes(text) ? 'Ans'+(['r','g'].includes(text)?' ':'') : ''; cursor = entry.length; evaluated = false; roots = null; }
     const next = entry.slice(0,cursor) + text + entry.slice(insertMode ? cursor : Math.min(entry.length,cursor + text.length));
     if (countSteps(next) > 79) throw new Error('79 steps maximum.');
-    entry = next; cursor += text.length; label = ''; component = false; error = ''; historyIndex = -1;
+    entry = next; cursor += text.length; label = ''; component = false; complexOverride=null; error = ''; historyIndex = -1;
     calcRepeat = null; api.clearFlow();
     if (mode==='BASE') { baseSource=''; $('#base-input').value=entry; } else { expression.value = entry; api.markEdited(); }
     api.persist();
@@ -119,7 +165,7 @@ export function initHardware(api) {
   function calculate() {
     if (prompt) { acceptPrompt(); return; }
     if (review) { saveRecord(false); return; }
-    if (evaluated && calcRepeat) { startCalc(false); return; }
+    if (evaluated && calcRepeat && state.justEvaluated) { startCalc(false); return; }
     if (roots) { roots.index = (roots.index + 1) % roots.values.length; publish(roots.values[roots.index],roots.labels[roots.index]); return; }
     if (!entry.trim()) return;
     const source = mode === 'SD' ? probabilitySource(compile(entry)) : compile(entry);
@@ -130,10 +176,19 @@ export function initHardware(api) {
       publish(value); return;
     }
     if (expression.value !== source) { expression.value = source; api.markEdited(); }
-    const value = api.calculate(true);
+    percentageBase = null;
+    // Ponytail: markup continuation applies to one statement; programs need per-step percent metadata.
+    const value = api.calculate(true, amount => { if (!source.includes(':')) percentageBase = amount; });
     if (value === null) throw new Error($('#calc-error').textContent);
     evaluated = true; label = ''; component = false;
     if (entry.includes('⌟') && !/\d\.\d/.test(entry)) api.action('fraction');
+  }
+
+  function percent() {
+    if (mode === 'BASE') throw new Error('Percent is unavailable in BASE.');
+    write('%');
+    if (prompt) prompt.input = numericText(evaluateFormula(compile(prompt.input),{...context(),hardwarePercent:true}));
+    else calculate();
   }
 
   function changeMode(next) {
@@ -209,7 +264,10 @@ export function initHardware(api) {
     const value = evaluateFormula(compile(prompt.input),context());
     if (prompt.kind === 'equation' && typeof value !== 'number') throw new Error('Coefficients must be real.');
     prompt.values[prompt.index] = value;
-    if (prompt.kind !== 'equation') api.setRegister(prompt.names[prompt.index],value);
+    if (prompt.kind === 'equation') {
+      const id=prompt.polynomial ? 'coefficient-'+prompt.index : 'system-'+Math.floor(prompt.index/(prompt.size+1))+'-'+(prompt.index%(prompt.size+1));
+      $('#'+id).value=state.decimalComma ? String(value).replace('.',',') : String(value);
+    } else api.setRegister(prompt.names[prompt.index],value);
     api.refresh();
   }
   function acceptPrompt() {
@@ -229,10 +287,13 @@ export function initHardware(api) {
       [['Degree?',()=>startEquation(2,true),2],['',()=>startEquation(3,true),3]]
     ]);
   }
-  function startEquation(size,polynomial) {
+  function startEquation(size,polynomial,values) {
     const names = polynomial ? [...'abcd'].slice(0,size+1) : Array.from({length:size*(size+1)},(_,i)=>'abcd'[i%(size+1)]+(Math.floor(i/(size+1))+1));
-    prompt = {kind:'equation',names,index:0,values:names.map(()=>0),input:'',fresh:true,size,polynomial}; roots=null; menu=null;
-    setting('equation-kind',polynomial ? size===2?'quadratic':'cubic' : 'system'+size);
+    prompt = {kind:'equation',names,index:0,values:values || names.map(()=>0),input:'',fresh:true,size,polynomial}; roots=null; menu=null;
+    if (!values) {
+      setting('equation-kind',polynomial ? size===2?'quadratic':'cubic' : 'system'+size);
+      $('#equation-fields').querySelectorAll('input').forEach(field=>{field.value='0';});
+    }
   }
 
   function records() {
@@ -312,14 +373,14 @@ export function initHardware(api) {
   }
   function predict(target,index=0) {
     const fit=regression(parseDataset($('#stats-data').value),parseDataset($('#stats-y').value),$('#stats-kind').value==='regression'?'linear':$('#stats-kind').value);
-    const value=regressionPredict(fit,evaluateFormula(compile(entry || 'Ans'),context()),target);
+    const value=regressionPredict(fit,evaluated ? state.value : evaluateFormula(compile(entry || 'Ans'),context()),target);
     const answer=Array.isArray(value)?value[index]:value;
     if (answer===undefined) throw new Error('No real prediction.');
     loadEntry(numericText(answer)); expression.value=entry; api.markEdited(); calculate();
   }
   function distributionMenu() {
     pick('distribution',[[['P(',()=>write('P(')],['Q(',()=>write('Q(')],['R(',()=>write('R(')],['→t',()=>{
-      const t=normalizedVariate(evaluateFormula(compile(entry || 'Ans'),context()),parseDataset($('#stats-data').value));
+      const t=normalizedVariate(evaluated ? state.value : evaluateFormula(compile(entry || 'Ans'),context()),parseDataset($('#stats-data').value));
       loadEntry(numericText(t)); expression.value=entry; api.markEdited(); calculate();
     }]]]);
   }
@@ -371,7 +432,7 @@ export function initHardware(api) {
     }
     if (key==='shift') { shift=!shift; alpha=false; return; }
     if (key==='alpha') { alpha=!alpha; shift=false; return; }
-    const shifted=shift, letter=alpha; shift=alpha=false;
+    const shifted=shift, letter=alpha, percentage=percentageBase; shift=alpha=false; percentageBase=null;
     if (key==='mode') { shifted ? clearMenu() : modeMenu(); return; }
     if (key==='ac') {
       if (shifted) { powerOff(); return; }
@@ -416,8 +477,12 @@ export function initHardware(api) {
     if (key==='hyp') { hyperbolic=!hyperbolic; if (shifted) shift=true; return; }
     if (key==='equals') {
       if (shifted && (mode==='CMPLX' || roots)) { if (!evaluated) calculate(); component=!component; return; }
-      if (shifted) { write('%'); return; }
+      if (shifted) { percent(); return; }
       calculate(); return;
+    }
+    if (!shifted && evaluated && percentage !== null && ['add','sub'].includes(key)) {
+      loadEntry(numericText(percentage)+basic[key]+numericText(state.value));
+      expression.value=entry; api.markEdited(true); calculate(); return;
     }
     if (key==='negative' && !shifted && evaluated && !prompt && !(mode==='BASE' && base===16)) { entry=''; cursor=0; evaluated=false; roots=null; label=''; }
     if (mode==='BASE') {
@@ -463,7 +528,7 @@ export function initHardware(api) {
     if (shifted) {
       if (key==='ans') { pick('angle-suffix',[[['°',()=>write('°')],['r',()=>write('r')],['g',()=>write('g')]]]); return; }
       if (mode==='CMPLX' && ['add','sub'].includes(key)) {
-        if (!evaluated) calculate(); setting('complex-format',key==='add'?'polar':'rectangular'); component=false; return;
+        if (!evaluated) calculate(); complexOverride=key==='add'?'polar':'rectangular'; component=false; return;
       }
       const alternates={integral:'diff(',reciprocal:'!',cube:'cbrt(',power:'ⁿ√',log:'10^(',ln:'exp(',negative:'∠',lparen:'arg(',rparen:'abs(',comma:mode==='CMPLX'?'conjg(':['SD','REG'].includes(mode)?';':':',mul:' nPr ',div:' nCr ',add:'Pol(',sub:'Rec(','0':'rnd(',decimal:'random()',exp:'pi'};
       if (alternates[key]) { write(alternates[key]); return; }
@@ -478,28 +543,43 @@ export function initHardware(api) {
     off=true; shift=alpha=false; menu=prompt=null; memoryAction=''; entry=''; cursor=0; api.clearExpression(); api.persist(); render();
   }
   function setView(value,remember=false) {
+    percentageBase=null;
     const previous=active; active=value; shell.hidden=!value; document.body.classList.toggle('hardware-active',value);
     $('#view-toggle').setAttribute('aria-pressed',String(value)); $('#view-toggle').textContent=value?'Workspace view':'100MS view';
     $('#view-toggle').setAttribute('aria-label',value?'Switch to workspace view':'Switch to 100MS calculator view');
     if (remember) state.view=value?'hardware':'workspace';
     if (value) {
+      $('#toast').hidden=true;
       if (!remember && !state.view) state.fractionFormat='mixed';
       mode=({scientific:'COMP',complex:'CMPLX',statistics:$('#stats-kind').value==='summary'?'SD':'REG',equations:'EQN',base:'BASE',calculus:'COMP'})[state.mode] || 'COMP';
       if (state.mode==='calculus') api.setMode('scientific');
-      entry=state.decimalComma?expression.value.replace(/,/g,'.').replace(/;/g,','):expression.value;
+      const imported=state.decimalComma?expression.value.replace(/,/g,'.').replace(/;/g,','):expression.value;
+      if (imported!==entry || !['COMP','CMPLX'].includes(mode)) calcRepeat=null;
+      entry=imported; review=null; complexOverride=null;
       cursor=entry.length; evaluated=state.justEvaluated; menu=prompt=null; label=''; error=''; off=false;
       if (mode==='BASE') { base=Number($('#base-from').value); entry=$('#base-input').value; baseSource=entry; cursor=entry.length; try { state.value=Number(convertBase(baseExpression(entry || '0'),base).decimal); } catch { state.value=0; } }
-      if (mode==='EQN') equationMenu();
+      if (mode==='EQN') {
+        const previousRoots=roots; roots=null;
+        if ($('#equation-results').childElementCount && $('#equation-error').hidden) {
+          try {
+            const kind=$('#equation-kind').value, polynomial=['quadratic','cubic'].includes(kind), size=['quadratic','system2'].includes(kind)?2:3;
+            const values=Array.from($('#equation-fields').querySelectorAll('input'),field=>evaluateFormula(field.value,{...context(),decimalComma:state.decimalComma,hardwarePercent:false}));
+            startEquation(size,polynomial,values); prompt.index=prompt.names.length-1; acceptPrompt();
+            if (JSON.stringify(previousRoots?.coefficients.values)===JSON.stringify(values)) { roots.index=previousRoots.index; publish(roots.values[roots.index],roots.labels[roots.index]); }
+          } catch { equationMenu(); }
+        } else equationMenu();
+      } else roots=null;
       api.displayValue(); render();
     } else if (previous) {
       if (mode==='BASE') {
-        $('#base-input').value=evaluated && baseSource ? baseSource : baseExpression(entry); $('#base-from').value=String(base);
+        $('#base-input').value=evaluated && baseSource ? baseSource : typeof state.ans==='number' ? baseExpression(entry) : entry; $('#base-from').value=String(base);
         if (evaluated) api.showBase(convertBase($('#base-input').value || '0',base));
       } else {
-        expression.value=compile(entry);
+        expression.value=compile(entry,false);
         if (state.decimalComma) expression.value=expression.value.replace(/,/g,';').replace(/\./g,',');
-        api.markEdited();
+        api.markEdited(state.hardwarePercent);
       }
+      if (mode==='EQN' && roots) $('#equation-form').requestSubmit();
       api.displayValue(); $('#view-toggle').focus({preventScroll:true});
     }
     api.persist();

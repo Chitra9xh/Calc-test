@@ -351,13 +351,38 @@ try {
   assert.ok(await page.locator('#hardware-view').isVisible());
   assert.ok(await page.locator('body').evaluate(element => element.classList.contains('hardware-active')));
   await hardwareKeys(page,'ac','2','add','3','mul','4','equals'); assert.equal(await hardwareResult(page),'14');
+  assert.ok(await page.locator('#hw-matrix').isVisible()); assert.match(await page.locator('#hw-matrix path').first().getAttribute('d'),/^M/);
   await hardwareKeys(page,'ac','5','equals','negative','2','equals'); assert.equal(await hardwareResult(page),'-2');
+  for (const [a,operator,b,value,adjust,adjusted] of [
+    ['1500','mul','12',180], ['660','div','880',75], ['2500','mul','15',375,'add',2875],
+    ['3500','mul','25',875,'sub',2625], ['300','add','500',160], ['46','sub','40',15],
+  ]) {
+    await hardwareKeys(page,'ac',...a,operator,...b,'shift','equals'); close(await hardwareResult(page),value);
+    if (adjust) { await hardwareKeys(page,adjust); close(await hardwareResult(page),adjusted); }
+  }
+  await hardwareKeys(page,'ac','3','0','0','add','5','0','0','shift','equals','equals'); close(await hardwareResult(page),160);
+  await page.locator('#view-toggle').click(); await input.press('Enter'); close(await result(),160);
+  await mode('calculus'); await page.locator('#calculus-kind').selectOption('integral');
+  await page.locator('#calculus-expression').fill('x+10%'); await page.locator('#calculus-a').fill('0'); await page.locator('#calculus-b').fill('1');
+  await page.locator('#calculus-parameter').fill('3'); await page.locator('#calculus-form button[type="submit"]').click();
+  close(await tile('#calculus-results','Definite integral').textContent(),.55); await mode('scientific');
+  assert.equal(await calculate('200+10%'),'220');
+  await page.locator('#history-list .history-item').filter({hasText:'300+500%'}).first().click(); await input.press('Enter'); close(await result(),160);
+  await page.locator('#view-toggle').click(); await hardwareKeys(page,'equals'); close(await hardwareResult(page),160);
+  await hardwareKeys(page,'ac','1','0','0','equals','shift','ans','3','equals'); close(await hardwareResult(page),90);
   await hardwareKeys(page,'ac','sin','3','0','rparen','equals'); close(await hardwareResult(page),.5);
   await hardwareKeys(page,'ac','shift','sin','0','decimal','5','rparen','equals'); close(await hardwareResult(page),30);
   await hardwareKeys(page,'ac','7','equals','shift','rcl','negative');
   await hardwareKeys(page,'ac','alpha','negative','add','3','equals'); assert.equal(await hardwareResult(page),'10');
   await hardwareKeys(page,'ac','rcl','negative','equals'); assert.equal(await hardwareResult(page),'7');
-  await hardwareKeys(page,'mode'); assert.match(await page.locator('#hw-menu').textContent(),/COMP.*CMPLX/s);
+  await hardwareKeys(page,'mode','2','3','add','4','eng','equals'); close(await hardwareResult(page),3);
+  await hardwareKeys(page,'shift','equals'); close(await hardwareResult(page),4);
+  await hardwareKeys(page,'shift','add'); close(await hardwareResult(page),5);
+  await hardwareKeys(page,'shift','equals'); close(await hardwareResult(page),53.13010235);
+  assert.equal(await page.locator('#complex-format').inputValue(),'rectangular');
+  await hardwareKeys(page,'ac','1','add','eng','equals'); close(await hardwareResult(page),1);
+  await hardwareKeys(page,'mode','1');
+  await hardwareKeys(page,'mode'); assert.match(await page.locator('#hw-menu').textContent(),/COMP.*CMPLX/s); assert.ok(await page.locator('#hw-matrix').isHidden());
   await hardwareKeys(page,'mode'); assert.match(await page.locator('#hw-menu').textContent(),/SD.*REG.*BASE/s);
   await page.screenshot({ path: fileURLToPath(new URL('hardware-mode-menu.png', screenshots)), fullPage: true });
   await hardwareKeys(page,'3','ac','2','add','3','equals'); assert.equal(await hardwareResult(page),'5');
@@ -376,6 +401,11 @@ try {
   await hardwareKeys(page,'2','equals'); assert.equal(await page.locator('#hw-expression').inputValue(),'X?');
   await hardwareKeys(page,'3','equals'); assert.equal(await hardwareResult(page),'5');
   await hardwareKeys(page,'calc','4','equals','5','equals'); assert.equal(await hardwareResult(page),'9');
+  await page.locator('#view-toggle').click(); assert.equal(await calculate('2+2'),'4');
+  await page.locator('#view-toggle').click(); await hardwareKeys(page,'equals'); assert.equal(await hardwareResult(page),'4');
+  await hardwareKeys(page,'ac','alpha','negative','shift','comma','alpha','negative','mul','2','calc','2','equals');
+  assert.equal(await hardwareResult(page),'2'); await hardwareKeys(page,'equals'); assert.equal(await hardwareResult(page),'4');
+  await hardwareKeys(page,'equals'); assert.equal(await page.locator('#hw-expression').inputValue(),'A?');
   await hardwareKeys(page,'ac','alpha','rparen','square','alpha','calc','2','shift','calc');
   assert.equal(await page.locator('#hw-expression').inputValue(),'X?');
   await hardwareKeys(page,'1','shift','calc'); close(await hardwareResult(page),Math.SQRT2,1e-8);
@@ -384,6 +414,11 @@ try {
   await hardwareKeys(page,'1','equals','0','equals','negative','1','equals'); close(await hardwareResult(page),-1);
   await hardwareKeys(page,'down'); close(await hardwareResult(page),1);
   await hardwareKeys(page,'up'); close(await hardwareResult(page),-1);
+  await page.locator('#view-toggle').click(); assert.equal(await page.locator('#coefficient-2').inputValue(),'-1');
+  await page.locator('#coefficient-2').fill('-4'); await page.locator('#equation-form button[type="submit"]').click();
+  await page.locator('#view-toggle').click(); close(await hardwareResult(page),-2);
+  await page.locator('#view-toggle').click(); await mode('scientific'); assert.equal(await calculate('6+1'),'7');
+  await page.locator('#view-toggle').click(); await hardwareKeys(page,'equals'); assert.equal(await hardwareResult(page),'7');
   check('Physical fraction conversion, repeated CALC, numerical SOLVE, and quadratic coefficient/root navigation');
 
   await hardwareKeys(page,'mode','mode','1','shift','mode','1','equals','1','mplus','2','mplus','3','mplus');
@@ -398,7 +433,7 @@ try {
   await hardwareKeys(page,'mode','1','mode','mode','mode','mode','mode','1','2');
   await hardwareKeys(page,'ac','1','div','3','equals'); assert.equal(await hardwareResult(page),'0.33');
   await hardwareKeys(page,'mode','mode','mode','mode','mode','3','1','shift','ac');
-  assert.equal(await hardwareResult(page),''); assert.equal(await page.locator('#hw-expression').inputValue(),'');
+  assert.equal(await hardwareResult(page),''); assert.equal(await page.locator('#hw-expression').inputValue(),''); assert.ok(await page.locator('#hw-matrix').isHidden());
   await hardwareKeys(page,'on','2','add','3','mul','4','equals'); assert.equal(await hardwareResult(page),'14');
   check('Physical SD/REG statistics, distribution, LOGIC, FIX/Norm menus, and OFF/ON');
   await page.screenshot({ path: fileURLToPath(new URL('hardware-desktop.png', screenshots)), fullPage: true });
