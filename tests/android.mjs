@@ -13,13 +13,25 @@ const device = devices[0];
 device.setDefaultTimeout(30000);
 const errors = [];
 let page, cdp;
-const launch = async () => {
+const launch = async (restart = false) => {
+  let previousPid;
+  if (restart) {
+    previousPid = (await device.shell('pidof ' + pkg)).toString().trim();
+    await device.shell('input keyevent KEYCODE_HOME');
+    await page.waitForFunction(() => document.hidden, null, { polling: 100 });
+    // WebView batches disk writes: allow a background flush grace; this does not test instant-crash durability.
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    const closed = page.waitForEvent('close');
+    await device.shell('am kill ' + pkg);
+    await closed;
+  }
   await device.shell('am start -n ' + pkg + '/.MainActivity');
   page = await (await device.webView({ pkg })).page();
   page.on('pageerror', error => errors.push(error.message));
   await page.waitForURL('https://appassets.androidplatform.net/assets/index.html', { waitUntil: 'load' });
   await page.locator('#view-toggle').waitFor();
   cdp = await page.context().newCDPSession(page);
+  if (restart) assert.notEqual((await device.shell('pidof ' + pkg)).toString().trim(), previousPid, 'Restart must create a new Android process.');
 };
 try {
   await device.installApk(fileURLToPath(new URL('debug/100MS-debug.apk', output)));
@@ -56,8 +68,7 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.waitForFunction(faceFits);
   await device.screenshot({ path: fileURLToPath(new URL('android-calculator.png', output)) });
-  await device.shell('am force-stop ' + pkg);
-  await launch();
+  await launch(true);
   await page.waitForFunction(faceFits);
   await keys('ac', 'rcl', 'negative', 'equals'); assert.equal(await result(), '56');
   await page.locator('#view-toggle').click();
@@ -69,16 +80,7 @@ try {
   await page.locator('#view-toggle').click();
   await input.fill('12 nCr 3');
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('100ms-workspace-v1')).expression), '12 nCr 3');
-  const previousPid = (await device.shell('pidof ' + pkg)).toString().trim();
-  await device.shell('input keyevent KEYCODE_HOME');
-  await page.waitForFunction(() => document.hidden, null, { polling: 100 });
-  // WebView batches disk writes: allow a background flush grace; this does not test instant-crash durability.
-  await new Promise(resolve => setTimeout(resolve, 3000));
-  const closed = page.waitForEvent('close');
-  await device.shell('am kill ' + pkg);
-  await closed;
-  await launch();
-  assert.notEqual((await device.shell('pidof ' + pkg)).toString().trim(), previousPid, 'Restart must create a new Android process.');
+  await launch(true);
   assert.equal(await page.locator('#expression').inputValue(), '12 nCr 3');
   await page.locator('#expression').press('Enter'); assert.equal(await page.locator('#result').textContent(), '220');
   await device.screenshot({ path: fileURLToPath(new URL('android-workspace.png', output)) });
