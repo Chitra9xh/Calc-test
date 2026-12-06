@@ -4,6 +4,12 @@ A scientific calculator website with an original interface inspired by the famil
 
 This is an independent project, not an official Casio product or an exact emulator of its hardware, firmware, key sequences, or numerical behavior.
 
+## Website
+
+Configured GitHub Pages endpoint: **[https://chitra9xh.github.io/Calc-test/](https://chitra9xh.github.io/Calc-test/)**.
+
+The deployment workflow publishes the validated website after changes reach `main`. Its **Deploy GitHub Pages** step reports the published URL, and **Verify the public website** checks that URL and the calculator in a real browser. Check the latest [workflow run](https://github.com/Chitra9xh/Calc-test/actions) for publication status. Visitors need only a browser; no installation or local server is required.
+
 ## Run locally
 
 Use **Node.js 22 or newer** and npm.
@@ -155,18 +161,41 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE=/absolute/path/to/chromium npm run test:browser
 
 Browser tests exercise the rendered interface and save screenshots in `test-results/`; the numerical suite checks independent expected values and failure cases.
 
-The GitHub Actions workflow runs `npm ci`, `npm test`, `npm run build`, and the real Chromium browser checks for pushes to `main`/`feat/**` and pull requests targeting `main`. It installs Chromium with its system dependencies and uploads available screenshots as the `calculator-browser-screenshots` artifact, retained for seven days, even when an earlier step fails. It has read-only repository permissions and does not deploy the site or merge PRs.
+Check the built website under the same subdirectory layout used by GitHub Pages:
+
+```sh
+npm run build
+npm run test:hosting
+```
+
+Check a published website instead:
+
+```sh
+TEST_SITE_URL=https://chitra9xh.github.io/Calc-test/ npm run test:live
+```
+
+Both hosting commands use `tests/hosting.mjs`. The default check serves `dist/` under `/Calc-test/`; `TEST_SITE_URL` selects a deployed URL. These checks cover the published assets, calculation behavior, and mobile layout.
+
+The GitHub Actions workflow runs `npm ci`, `npm test`, `npm run build`, and Chromium browser/hosting checks for pushes to `main`/`feat/**` and pull requests targeting `main`. It installs Chromium with its system dependencies and uploads available screenshots as `calculator-browser-screenshots`, retained for seven days, even when an earlier step fails.
 
 ## Publish with GitHub Pages
 
-After the implementation is merged, serve it directly from the repository root:
+### Automatic deployment
 
-1. Open **Settings → Pages** in the repository.
-2. Under **Build and deployment**, select **Deploy from a branch**.
-3. Select **main** and **/(root)**, then save.
-4. Wait for GitHub's Pages deployment and use the URL shown in Settings.
+The workflow uploads the validated `dist/` directory and deploys it to the `github-pages` environment **only for `main`**. Pull requests and feature-branch pushes run checks without publishing. The deployment job waits for all validation to succeed, then verifies the live HTTPS site with a browser. Its screenshots are available as `calculator-live-screenshots` for seven days.
 
-These are deployment instructions; committing the project does not itself enable Pages. The included CI workflow only validates the site. See GitHub's [publishing-source documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+Validation has read-only repository permissions. The deployment job additionally receives `pages: write` and `id-token: write` for GitHub's Pages deployment API and source verification. It uses the built-in `GITHUB_TOKEN`; no deployment password or personal token is needed after Pages is configured. Deployments are serialized, and newer pushes do not cancel one in progress. The workflow does not merge pull requests.
+
+To redeploy the current version, open **Actions → Calculator checks and deployment → Run workflow**, select `main`, and run it. To roll back application changes, revert the relevant change through a PR and merge it; the same validated deployment process publishes the reverted version.
+
+### First-time setup for a fork or another repository
+
+1. Open **Settings → Pages** in that repository with an admin or maintainer account.
+2. Under **Build and deployment → Source**, select **GitHub Actions**.
+3. Merge the deployment workflow into the default branch, or run it manually on `main`.
+4. Open the URL reported by the successful deployment. For a fork, the account name and possibly repository name in the URL will differ.
+
+The workflow configures an existing Pages site. It deliberately leaves automatic site enablement disabled: GitHub's normal workflow token cannot grant the administrative permissions needed to enable a new Pages site. If **Configure existing GitHub Pages site** fails, check the source setting above and the repository's Pages access before rerunning. Existing environment protection rules still apply. See GitHub's [publishing-source documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) and [custom workflow requirements](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
 ## Project layout
 
@@ -176,8 +205,9 @@ These are deployment instructions; committing the project does not itself enable
 | `src/app.js` | Interface state, keypad, history, memory, forms, and persistence. |
 | `src/engine.js` | Bounded tokenizer/parser, scientific/complex arithmetic, and formatting. No `eval` or dynamic JavaScript execution. |
 | `src/advanced.js` | Statistics, regression, integer conversion, equations, and calculus. |
-| `tests/` | Numerical, parser, and browser-interaction checks. |
+| `tests/` | Numerical, parser, browser-interaction, and built/live hosting checks. |
 | `scripts/` | Dependency-free local HTTP server and static build. |
+| `.github/workflows/ci.yml` | Validation on branches/PRs and tested deployment of `main` to GitHub Pages. |
 
 ## Reference
 
