@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "100MS Scientific Calculator",
+  "short_name": "100MS",
+  "description": "A scientific calculator with a classic 100MS keypad and a full calculation workspace.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f5ef",
+  "theme_color": "#1d4138",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

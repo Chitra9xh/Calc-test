@@ -1,0 +1,38 @@
+const open = document.querySelector('#install-open');
+const dialog = document.querySelector('#install-dialog');
+const install = document.querySelector('#install-confirm');
+const status = document.querySelector('#offline-status');
+const bundledApp = location.origin === 'https://appassets.androidplatform.net';
+if (bundledApp) document.querySelector('#history-export').hidden = true;
+let prompt;
+const standalone = matchMedia('(display-mode: standalone)');
+const sync = () => { open.hidden = bundledApp || standalone.matches || navigator.standalone === true; };
+sync(); standalone.addEventListener('change',sync);
+open.addEventListener('click',() => dialog.showModal());
+document.querySelector('#install-close').addEventListener('click',() => dialog.close());
+window.addEventListener('beforeinstallprompt',event => {
+  event.preventDefault(); prompt = event; install.hidden = false;
+});
+install.addEventListener('click',async () => {
+  if (!prompt) return;
+  try {
+    await prompt.prompt();
+    if ((await prompt.userChoice).outcome === 'accepted') dialog.close();
+  } catch { status.textContent = 'Use your browser’s installation menu to add 100MS.'; }
+  prompt = null; install.hidden = true;
+});
+window.addEventListener('appinstalled',() => { prompt = null; install.hidden = true; open.hidden = true; dialog.close(); });
+
+if (!bundledApp && 'serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register(new URL('../sw.js',import.meta.url),{updateViaCache:'none'}).then(registration => {
+    const update = async () => {
+      if (registration.waiting) status.textContent = 'Update ready. Close all 100MS windows and reopen to use it.';
+      else if (registration.active && 'caches' in window && (await caches.keys()).some(key => key.startsWith('100ms:' + registration.scope + ':'))) status.textContent = 'Offline ready. You can reopen and calculate without a connection.';
+    };
+    update().catch(() => {});
+    registration.addEventListener('updatefound',() => {
+      registration.installing?.addEventListener('statechange',() => { update().catch(() => {}); });
+    });
+    navigator.serviceWorker.ready.then(update).catch(() => {});
+  }).catch(() => { status.textContent = 'Offline storage is unavailable here. You can still calculate while this page is open.'; });
+} else status.textContent = 'This browser cannot prepare offline use. You can still calculate while this page is open.';

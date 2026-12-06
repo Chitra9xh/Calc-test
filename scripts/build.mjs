@@ -5,7 +5,7 @@ const root = new URL('../', import.meta.url);
 const output = new URL('../dist/', import.meta.url);
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-for (const file of ['index.html', 'styles.css', 'favicon.svg', 'src']) {
+for (const file of ['index.html', 'styles.css', 'favicon.svg', 'manifest.webmanifest', 'icons', 'src']) {
   await cp(new URL(file, root), new URL(file, output), { recursive: true });
 }
 
@@ -24,6 +24,12 @@ async function fingerprint(directory, prefix = '') {
   }
 }
 await fingerprint(output);
+const template = await readFile(new URL('sw.js',root),'utf8');
+const release = createHash('sha256').update(JSON.stringify(assets)).update(template).digest('hex');
+const precache = Object.entries(assets).map(([path,hash]) => [path,'sha256-' + Buffer.from(hash,'hex').toString('base64')]);
+const worker = template.replace('const release = "";',`const release = ${JSON.stringify(release)};`).replace('const assets = [];',`const assets = ${JSON.stringify(precache)};`);
+await writeFile(new URL('sw.js',output),worker);
+assets['sw.js'] = createHash('sha256').update(worker).digest('hex');
 await writeFile(new URL('deployment.json', output), JSON.stringify({ project: '100ms-scientific-calculator', commit, assets }, null, 2) + '\n');
 await writeFile(new URL('.nojekyll', output), '');
 console.log('Static website built in dist/');

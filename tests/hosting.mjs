@@ -18,11 +18,12 @@ let server;
 let browser;
 let page;
 let base;
+let testRelease = '', corruptAsset = false;
 await mkdir(screenshots, { recursive: true });
 
 async function startArtifactServer() {
   const prefix = '/Calc-test/';
-  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
+  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
   server = http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://localhost');
@@ -30,7 +31,9 @@ async function startArtifactServer() {
       const path = decodeURIComponent(url.pathname.slice(prefix.length)) || 'index.html';
       const file = resolve(output, path);
       if (!file.startsWith(output + sep)) { response.writeHead(403).end(); return; }
-      const bytes = await readFile(file);
+      let bytes = await readFile(file);
+      if (path === 'sw.js' && testRelease) bytes = Buffer.from(bytes.toString().replace(/const release = "[^"]*";/,`const release = ${JSON.stringify(testRelease)};`));
+      if (path === 'src/engine.js' && corruptAsset) bytes = Buffer.from('/* incomplete deployment */');
       response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(bytes);
     } catch { response.writeHead(404).end('Not found'); }
   });
@@ -54,7 +57,7 @@ async function verifyRelease() {
       const manifest = JSON.parse(new TextDecoder().decode(await fetchCurrent('deployment.json', attempt)));
       assert.equal(manifest.project, '100ms-scientific-calculator');
       if (expectedCommit) assert.equal(manifest.commit, expectedCommit, 'The public site is still serving another commit.');
-      const expectedAssets = ['index.html', 'styles.css', 'favicon.svg', 'src/app.js', 'src/engine.js', 'src/advanced.js', 'src/hardware.js'];
+      const expectedAssets = ['index.html', 'styles.css', 'favicon.svg', 'src/app.js', 'src/engine.js', 'src/advanced.js', 'src/hardware.js', 'src/install.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'sw.js'];
       for (const path of expectedAssets) {
         assert.match(manifest.assets[path] || '', /^[a-f0-9]{64}$/, `Missing asset fingerprint: ${path}`);
         const actual = createHash('sha256').update(await fetchCurrent(path, attempt)).digest('hex');
@@ -73,6 +76,23 @@ async function verifyRelease() {
   throw lastError;
 }
 
+async function updateWorker(target) {
+  return target.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    return new Promise((resolve,reject) => {
+      const timer = setTimeout(() => reject(new Error('Service worker update timed out.')),15000);
+      registration.addEventListener('updatefound',() => {
+        const worker = registration.installing;
+        const changed = () => {
+          if (['installed','redundant'].includes(worker.state)) { clearTimeout(timer); resolve(worker.state); }
+        };
+        worker.addEventListener('statechange',changed); changed();
+      },{once:true});
+      registration.update().catch(error => { clearTimeout(timer); reject(error); });
+    });
+  });
+}
+
 try {
   if (production) {
     base = new URL(process.env.TEST_SITE_URL);
@@ -81,6 +101,16 @@ try {
     if (!base.pathname.endsWith('/')) base.pathname += '/';
   } else base = await startArtifactServer();
   await verifyRelease();
+  const appManifest = JSON.parse(new TextDecoder().decode(await fetchCurrent('manifest.webmanifest',0)));
+  for (const key of ['id','start_url','scope']) assert.equal(new URL(appManifest[key],base).href,base.href,`${key} must stay inside the project path.`);
+  assert.equal(appManifest.display,'standalone');
+  for (const size of [192,512]) {
+    const icon = appManifest.icons.find(icon => icon.sizes === `${size}x${size}`);
+    assert.ok(icon); assert.equal(icon.type,'image/png');
+    const bytes = Buffer.from(await fetchCurrent(icon.src,0));
+    assert.equal(bytes.subarray(1,4).toString(),'PNG');
+    assert.equal(bytes.readUInt32BE(16),size); assert.equal(bytes.readUInt32BE(20),size);
+  }
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || chromium.executablePath() });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1040 }, reducedMotion: 'reduce' });
   page = await context.newPage();
@@ -141,14 +171,71 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'The hosted page overflows on mobile.');
   await page.screenshot({ path: fileURLToPath(new URL(`${prefix}-mobile.png`, screenshots)), fullPage: true });
   const phone = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
-  const phonePage = await phone.newPage();
+  let phonePage = await phone.newPage();
   phonePage.on('pageerror',error => errors.push(error.message));
   phonePage.on('requestfailed',request => failedRequests.push(request.url()));
   await phonePage.goto(base.href,{waitUntil:'networkidle'});
   assert.ok(await phonePage.locator('#hardware-view').isVisible(), 'The published site defaults to hardware view on a fresh phone.');
   assert.ok(await phonePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'The published hardware view fits a phone.');
   await phonePage.screenshot({path:fileURLToPath(new URL(`${prefix}-hardware-phone.png`,screenshots)),fullPage:true});
+  await phonePage.locator('#install-open').click();
+  assert.ok(await phonePage.locator('#install-dialog').isVisible());
+  await phonePage.waitForFunction(() => document.querySelector('#offline-status').textContent.startsWith('Offline ready.'));
+  await phonePage.locator('#install-close').click();
+  await phonePage.reload({waitUntil:'networkidle'});
+  assert.ok(await phonePage.evaluate(() => !!navigator.serviceWorker.controller));
+  for (const key of ['ac','7','mul','8','equals','shift','rcl','mplus']) await phonePage.locator(`[data-hw-key="${key}"]`).click();
+  await phonePage.locator('#view-toggle').click();
+  await phone.setOffline(true);
+  await phonePage.close(); phonePage = await phone.newPage();
+  phonePage.on('pageerror',error => errors.push(error.message));
+  phonePage.on('requestfailed',request => failedRequests.push(request.url()));
+  await phonePage.goto(base.href,{waitUntil:'networkidle'});
+  assert.ok(await phonePage.locator('#hardware-view').isHidden(),'The saved view survives an offline launch.');
+  for (const [expression,expected] of [['M','56'],['nCr(10,3)','120'],['nPr(10,3)','720']]) {
+    await phonePage.locator('#expression').fill(expression); await phonePage.locator('#expression').press('Enter');
+    assert.equal(await phonePage.locator('#result').textContent(),expected);
+  }
+  await phonePage.reload({waitUntil:'networkidle'});
+  await phonePage.locator('#view-toggle').click();
+  for (const key of ['ac','2','add','3','mul','4','equals']) await phonePage.locator(`[data-hw-key="${key}"]`).click();
+  assert.equal(await phonePage.locator('#hw-result .sr-only').textContent(),'14');
+  assert.ok(await phonePage.evaluate(async () => (await Promise.all((await caches.keys()).map(async name => (await (await caches.open(name)).keys()).every(request => request.url.startsWith(new URL('./',location.href).href))))).every(Boolean)),'The offline cache contains only this project’s own files.');
+  await phonePage.screenshot({path:fileURLToPath(new URL(`${prefix}-app-offline.png`,screenshots)),fullPage:true});
   await phone.close();
+  console.log('✓ App manifest, install help, offline launch/reload, both calculator views, and saved memory pass.');
+  if (!production) {
+    await page.reload({waitUntil:'networkidle'});
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    const cacheNames = await page.evaluate(() => caches.keys());
+    await page.evaluate(() => caches.open('unrelated-project'));
+    testRelease = 'test-broken'; corruptAsset = true;
+    assert.equal(await updateWorker(page),'redundant','A bad asset must reject the new release.');
+    assert.deepEqual((await page.evaluate(() => caches.keys())).filter(name => name !== 'unrelated-project'),cacheNames);
+    await context.setOffline(true); await page.reload({waitUntil:'networkidle'});
+    assert.equal(await calculate('2+3'),'5','The previous release remains usable offline after a rejected update.');
+    await context.setOffline(false);
+    testRelease = 'test-next'; corruptAsset = false;
+    const createdWorker = context.waitForEvent('serviceworker');
+    assert.equal(await updateWorker(page),'installed');
+    assert.ok(await page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting),'An update waits while a calculation is open.');
+    const waitingWorker = await createdWorker;
+    await waitingWorker.evaluate(() => {
+      self.testActivated = new Promise((resolve,reject) => {
+        const timer = setTimeout(() => reject(new Error('Activation timed out.')),15000);
+        self.addEventListener('activate',() => { clearTimeout(timer); resolve(true); },{once:true});
+      });
+    });
+    await page.close();
+    await waitingWorker.evaluate(() => self.testActivated);
+    page = await context.newPage();
+    page.on('pageerror',error => errors.push(error.message));
+    await page.goto(base.href,{waitUntil:'networkidle'});
+    const finalCaches = await page.evaluate(() => caches.keys());
+    assert.ok(finalCaches.includes('unrelated-project'));
+    assert.deepEqual(finalCaches.filter(name => name.startsWith('100ms:')),['100ms:' + base.href + ':test-next']);
+    console.log('✓ Incomplete releases preserve the old offline app; complete updates wait, activate, and clean only this app’s caches.');
+  }
   assert.deepEqual(errors, [], 'Browser JavaScript errors on the hosted page.');
   assert.deepEqual(failedRequests, [], 'Missing assets or failed network requests on the hosted page.');
   console.log('✓ Workspace and hardware desktop/phone rendering pass without browser errors or missing assets.');

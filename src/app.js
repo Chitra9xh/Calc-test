@@ -216,6 +216,7 @@ function markEdited(hardwarePercent = document.body.classList.contains('hardware
   stepCount();
   clearError();
   displayValue(expression.value ? 'Previous result · press Enter to calculate.' : 'Ready when you are.');
+  persist();
 }
 
 function insert(text) {
