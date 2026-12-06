@@ -87,21 +87,81 @@ export function linearRegression(xs, ys) {
   return { slope, intercept, correlation, rSquared: correlation === null ? null : correlation * correlation };
 }
 
-/** Signed integer notation, deliberately not fixed-width two's complement. */
+/** BASE uses the manual's signed widths; a narrower output can overflow independently. */
 export function convertBase(input, fromBase) {
   const base = Number(fromBase);
   if (![2, 8, 10, 16].includes(base)) throw new Error('Choose binary, octal, decimal, or hexadecimal.');
-  if (typeof input !== 'string' || !input.trim()) throw new Error('Enter an integer to convert.');
-  const text = input.trim();
-  const negative = text.startsWith('-');
-  const digits = /^[+-]/.test(text) ? text.slice(1) : text;
-  if (!digits || digits.length > 256) throw new Error('Enter an integer with 1–256 digits.');
+  if (typeof input !== 'string' || !input.trim()) throw new Error('Enter a BASE expression.');
+  if (input.length > 4096) throw new Error('Keep BASE expressions under 4096 characters.');
+  const widths = { 2: 10, 8: 30, 10: 32, 16: 32 }, prefixes = { d: 10, h: 16, b: 2, o: 8 };
   const patterns = { 2: /^[01]+$/, 8: /^[0-7]+$/, 10: /^\d+$/, 16: /^[0-9a-f]+$/i };
-  if (!patterns[base].test(digits)) throw new Error(`Use only valid base-${base} digits; fractions and prefixes are not supported.`);
-  let value = 0n;
-  for (const digit of digits.toLowerCase()) value = value * BigInt(base) + BigInt(parseInt(digit, 16));
-  if (negative) value = -value;
-  return { binary: value.toString(2), octal: value.toString(8), decimal: value.toString(10), hex: value.toString(16).toUpperCase() };
+  const radix = { 2: '0b', 8: '0o', 10: '', 16: '0x' };
+  const limit = b => 1n << BigInt(widths[b] - 1);
+  const inRange = (value, b = 10) => value >= -limit(b) && value < limit(b);
+  const checked = value => {
+    if (!inRange(value)) throw new Error('BASE arithmetic overflow: use signed 32-bit values.');
+    return value;
+  };
+  const tokens = [];
+  let rest = input.trim(), cursor = 0, depth = 0;
+  while (rest) {
+    if (tokens.length >= 768) throw new Error('This BASE expression contains too many terms.');
+    const operator = rest.match(/^(and|xnor|xor|or|not|neg)\b/i);
+    const symbol = ({ '×': '*', '÷': '/', '−': '-' })[rest[0]] || rest[0];
+    if (operator || '+-*/()'.includes(symbol)) {
+      tokens.push(operator ? operator[0].toLowerCase() : symbol);
+      rest = rest.slice(operator ? operator[0].length : 1).trimStart();
+      continue;
+    }
+    // Lowercase d/b introduce prefixes; uppercase D/B remain hexadecimal digits.
+    const prefix = rest.match(/^([hHoO]|[db](?=[\s\d.+-]))\s*([+-]?)\s*/);
+    const numberBase = prefix ? prefixes[prefix[1].toLowerCase()] : base;
+    const text = prefix ? rest.slice(prefix[0].length) : rest;
+    const number = text.match(/^(?:[0-9a-f]+(?:\.[0-9a-f]*)?|\.[0-9a-f]+)/i);
+    if (!number || !patterns[numberBase].test(number[0].replace('.', ''))) {
+      throw new Error(`Use valid base-${numberBase} digits, arithmetic, or BASE logical operators.`);
+    }
+    const integer = number[0].split('.')[0] || '0';
+    let value = BigInt(radix[numberBase] + integer);
+    if (value > (numberBase === 10 ? limit(10) : (1n << BigInt(widths[numberBase])) - 1n)) {
+      throw new Error(`Input is outside the base-${numberBase} range.`);
+    }
+    if (numberBase !== 10) value = BigInt.asIntN(widths[numberBase], value);
+    if (prefix?.[2] === '-') value = checked(-value);
+    tokens.push(value);
+    rest = text.slice(number[0].length).trimStart();
+  }
+  const priority = { or: 1, xor: 1, xnor: 1, and: 2, '+': 3, '-': 3, '*': 4, '/': 4 };
+  function expression(minimum = 0) {
+    if (++depth > 64) throw new Error('BASE expression nesting is too deep.');
+    const token = tokens[cursor++];
+    let left;
+    if (typeof token === 'bigint') left = token;
+    else if (token === '(') {
+      left = expression();
+      if (tokens[cursor++] !== ')') throw new Error('A closing parenthesis is missing.');
+    } else if (['+', '-', 'not', 'neg'].includes(token)) {
+      const value = expression(5);
+      left = checked(token === '-' ? -value : token === 'not' ? ~checked(value)
+        : token === 'neg' ? BigInt.asIntN(widths[base], -checked(value)) : value);
+    } else throw new Error('Expected a BASE number, unary operator, or opening parenthesis.');
+    while (priority[tokens[cursor]] >= minimum) {
+      const op = tokens[cursor++], right = checked(expression(priority[op] + 1));
+      checked(left);
+      if (op === '/' && right === 0n) throw new Error('Division by zero is undefined.');
+      left = checked(op === '+' ? left + right : op === '-' ? left - right
+        : op === '*' ? left * right : op === '/' ? left / right : op === 'and' ? left & right
+        : op === 'or' ? left | right : op === 'xor' ? left ^ right : ~(left ^ right));
+    }
+    depth--;
+    return left;
+  }
+  const value = expression();
+  if (cursor !== tokens.length) throw new Error('Unexpected BASE input. Separate numbers with an operator.');
+  if (!inRange(value, base)) throw new Error(`Result overflows the signed base-${base} range.`);
+  const format = b => !inRange(value, b) ? 'Overflow'
+    : (b === 10 ? value : BigInt.asUintN(widths[b], value)).toString(b).toUpperCase();
+  return { binary: format(2), octal: format(8), decimal: format(10), hex: format(16) };
 }
 
 function root(re, im = 0) {
