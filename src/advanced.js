@@ -1,4 +1,5 @@
 /** Numerical tools for the 100MS workspace. All functions are side-effect free. */
+import { evaluate, isFunctionName } from './engine.js';
 
 const MAX_DATA_POINTS = 5000;
 const NUMBER_TOKEN = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
@@ -446,14 +447,23 @@ function sampleFunction(fn, x) {
     const result = fn(x);
     if (typeof result !== 'number' || !Number.isFinite(result)) throw new Error('non-real result');
     return result;
-  } catch {
+  } catch (error) {
+    if (error instanceof RangeError) throw error;
     throw new Error(`The function is not finite and real near x = ${x.toPrecision(8)}.`);
   }
 }
 
-export function derivative(fn, x) {
+export function derivative(fn, x, dx) {
   if (typeof fn !== 'function') throw new Error('Enter a function of x.');
   requireFinite(x, 'The evaluation point');
+  if (dx !== undefined) {
+    requireFinite(dx, 'The derivative step');
+    if (dx <= 0 || !Number.isFinite(x + dx) || !Number.isFinite(x - dx) || x + dx === x || x - dx === x) {
+      throw new Error('The derivative step must be positive and distinguishable at this point.');
+    }
+    sampleFunction(fn, x);
+    return finiteResult((sampleFunction(fn, x + dx) / 2 - sampleFunction(fn, x - dx) / 2) / dx);
+  }
   const f0 = sampleFunction(fn, x);
   let h = Math.cbrt(Number.EPSILON) * Math.max(1, Math.abs(x));
   let previous = null;
@@ -483,21 +493,29 @@ export function derivative(fn, x) {
   throw new Error('The derivative did not converge. The function may not be differentiable at this point.');
 }
 
-export function integrate(fn, a, b) {
+export function integrate(fn, a, b, n) {
   if (typeof fn !== 'function') throw new Error('Enter a function of x.');
   requireFinite(a, 'The lower bound');
   requireFinite(b, 'The upper bound');
+  if (n !== undefined && (!Number.isInteger(n) || n < 1 || n > 9)) throw new Error('Use an integer partition parameter n from 1 to 9.');
   if (a === b) return 0;
   const sign = a < b ? 1 : -1;
   const lower = Math.min(a, b);
   const upper = Math.max(a, b);
   const width = finiteResult(upper - lower, 'The integration interval is too wide.');
+  if (n !== undefined) {
+    const partitions = 2 ** n, step = width / partitions;
+    if (lower + step === lower || upper - step === upper) throw new Error('The integration interval is too small to resolve reliably.');
+    const terms = Array.from({ length: partitions + 1 }, (_, i) =>
+      finiteResult(sampleFunction(fn, i === partitions ? upper : lower + i * step) * step / 3 * (i === 0 || i === partitions ? 1 : i % 2 ? 4 : 2)));
+    return finiteResult(sign * sum(terms));
+  }
   let evaluations = 0;
   const sample = (x) => {
     if (++evaluations > 50000) throw new Error('The integral did not converge within the evaluation limit.');
     return sampleFunction(fn, x);
   };
-  const simpson = (left, right, fl, fm, fr) => finiteResult(((right - left) / 6) * (fl + 4 * fm + fr));
+  const simpson = (left, right, fl, fm, fr) => sum([fl, fm, fr].map((value, i) => finiteResult(value * (right - left) / 6 * (i === 1 ? 4 : 1))));
   const pieces = [];
   // Starting with multiple panels reduces false convergence from simple oscillations.
   let left = lower;
@@ -526,10 +544,177 @@ export function integrate(fn, a, b) {
     // An independent pair of nonuniform nodes catches simple oscillations that
     // can alias at all of Simpson's regularly spaced sample points.
     const offset = (right - left) / (2 * Math.sqrt(3));
-    const gauss = finiteResult(((right - left) / 2) * (sample(middle - offset) + sample(middle + offset)));
+    const gauss = finiteResult(sample(middle - offset) * (right - left) / 2 + sample(middle + offset) * (right - left) / 2);
     if (Math.abs(delta) <= 15 * budget && Math.abs(first + second - gauss) <= 15 * budget) return finiteResult(first + second + delta / 15);
     if (depth === 0) throw new Error('The integral did not converge. Check the interval for discontinuities.');
     return finiteResult(adaptive(left, middle, fl, f1, fm, first, budget / 2, depth - 1) + adaptive(middle, right, fm, f3, fr, second, budget / 2, depth - 1));
   };
   return finiteResult(sign * sum(pieces.map((piece) => adaptive(piece.left, piece.right, piece.fl, piece.fm, piece.fr, piece.area, tolerance / pieces.length, 20))));
+}
+
+function formulaText(source) {
+  if (typeof source !== 'string' || !source.trim()) throw new Error('Enter a formula.');
+  if (source.length > 4096) throw new Error('Keep formulas under 4096 characters.');
+  return source.replace(/(?:d\s*\/\s*dx|diff)\s*\(/gi, 'diff(').replace(/(?:∫|integral)\s*\(/gi, 'integral(').trim();
+}
+
+function splitFormula(source, separator) {
+  const parts = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === '(') depth++;
+    if (source[i] === ')' && --depth < 0) throw new Error('Unexpected closing parenthesis.');
+    if (source[i] === separator && depth === 0) { parts.push(source.slice(start, i).trim()); start = i + 1; }
+  }
+  if (depth) throw new Error('A closing parenthesis is missing.');
+  parts.push(source.slice(start).trim());
+  if (parts.some(part => !part)) throw new Error('A formula is missing between separators.');
+  return parts;
+}
+
+const registerName = name => /^[A-DFMXYa-dfmxyE]$/.test(name) ? name.toUpperCase() : null;
+const localFunctions = new Set(['sum', 'diff', 'integral']);
+
+/** Registers needed as inputs, excluding assigned values and locally bound X. */
+export function expressionVariables(source, options = {}) {
+  if (typeof source === 'string' && !source.trim()) return [];
+  source = formulaText(source);
+  if (options.decimalComma) source = source.replace(/,/g, '.').replace(/;/g, ',');
+  const needed = new Set(), assigned = new Set();
+  for (const statement of splitFormula(source, ':')) {
+    const parts = splitFormula(statement, '=');
+    const assignment = parts.length === 2 && registerName(parts[0]);
+    const body = assignment ? parts[1] : statement;
+    const frames = [];
+    let pending = false;
+    for (const match of body.matchAll(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|[(),]/g)) {
+      const token = match[0];
+      if (token === '(') { frames.push({ local: pending, argument: 0 }); pending = false; continue; }
+      if (token === ')') { frames.pop(); continue; }
+      if (token === ',') { if (frames.length) frames.at(-1).argument++; continue; }
+      if (/^[\d.]/.test(token)) continue;
+      if (['ans', 'pi'].includes(token.toLowerCase())) continue;
+      let name = token;
+      const names = [];
+      while (/^[A-FMXY]/.test(name) && !isFunctionName(name) && !localFunctions.has(name.toLowerCase())) {
+        names.push(name[0]); name = name.slice(1);
+      }
+      if (registerName(name)) names.push(name);
+      pending = localFunctions.has(name.toLowerCase());
+      for (const letter of names) {
+        const name = letter.toUpperCase();
+        if (!assigned.has(name) && !(name === 'X' && frames.some(frame => frame.local && frame.argument === 0))) needed.add(name);
+      }
+    }
+    if (assignment) assigned.add(assignment);
+  }
+  return [...needed].sort();
+}
+
+function formulaEvaluator(options) {
+  let work = 0, depth = 0;
+  const consumeWork = () => {
+    if (++work > 50000) throw new RangeError('Formula work limit reached; use a smaller range or simpler expression.');
+  };
+  const run = (source, scope = options) => {
+    consumeWork();
+    // Ponytail: eight nested calculus calls share 50k work units; longer work needs a cancellable worker.
+    if (++depth > 8) throw new RangeError('Calculus nesting is limited to eight levels.');
+    const calculus = (kind, body, args, scoped) => {
+      const count = kind === 'diff' ? 1 : 2;
+      if (scoped.complex) throw new Error('Calculus requires Scientific mode.');
+      if (args.length < count || args.length > count + 1) throw new Error(`${kind} expects ${count + 1} or ${count + 2} arguments including the expression.`);
+      const fn = x => run(body, { ...scoped, complex: false, onCoordinates: undefined, variables: { ...scoped.variables, x, X: x } });
+      return kind === 'diff' ? derivative(fn, ...args) : integrate(fn, ...args);
+    };
+    try {
+      return evaluate(formulaText(source), { ...scope, memory: scope.memory ?? scope.variables?.M ?? scope.variables?.m ?? 0, consumeWork, lazyFunctions: { ...scope.lazyFunctions,
+        diff: (body, args, scoped) => calculus('diff', body, args, scoped),
+        integral: (body, args, scoped) => calculus('integral', body, args, scoped),
+      } });
+    } finally { depth--; }
+  };
+  return run;
+}
+
+/** The scientific engine with bounded, lazy calculus expressions. */
+export function evaluateFormula(source, options = {}) {
+  return formulaEvaluator(options)(source);
+}
+
+/** Colon statements run on local memory; snapshots make replay independent of later edits. */
+export function evaluateStatements(source, options = {}) {
+  const variables = Object.fromEntries(Object.entries(options.variables || {}).map(([name, value]) => [registerName(name) || name, value]));
+  let ans = options.ans ?? 0, memory = options.memory ?? variables.M ?? 0;
+  variables.M = memory;
+  const run = formulaEvaluator(options);
+  const steps = splitFormula(formulaText(source), ':').map(statement => {
+    const parts = splitFormula(statement, '=');
+    const assignment = parts.length === 2 && registerName(parts[0]);
+    if (parts.length > 1 && !assignment) throw new Error('Assign one register with A=expression, or use SOLVE for an equation.');
+    const context = { variables: { ...variables }, ans, memory };
+    let coordinates = null;
+    const value = run(parts.at(-1), { ...options, variables, ans, memory,
+      onCoordinates: (kind, first, second) => {
+        variables.E = first; variables.F = second;
+        coordinates = { kind, first, second };
+      },
+    });
+    if (assignment) variables[assignment] = value;
+    memory = variables.M;
+    ans = value;
+    return { expression: statement, value, context, variables: { ...variables }, ans, memory, coordinates };
+  });
+  for (const { coordinates } of steps) if (coordinates) options.onCoordinates?.(coordinates.kind, coordinates.first, coordinates.second);
+  return steps;
+}
+
+/** Damped Newton iteration returns one verified real root near the supplied guess. */
+export function solveExpression(source, initial = 1, variable = 'X', options = {}) {
+  source = formulaText(source);
+  const name = registerName(variable);
+  if (!name) throw new Error('Choose a solution variable from A–F, M, X, or Y.');
+  if (options.complex) throw new Error('SOLVE requires Scientific mode.');
+  if (/(?:diff|integral|pol|rec)\s*\(/i.test(source) || splitFormula(source, ':').length !== 1) throw new Error('SOLVE cannot contain calculus, Pol, Rec, or multiple statements.');
+  const sides = splitFormula(source, '=');
+  if (sides.length > 2) throw new Error('Use one equals sign in an equation.');
+  const expression = sides.length === 1 ? source : `(${sides[0]})-(${sides[1]})`;
+  if (!expressionVariables(expression, options).includes(name)) throw new Error(`The equation must contain ${name}.`);
+  let x = requireFinite(initial, 'The initial guess');
+  const run = formulaEvaluator(options);
+  const fn = point => requireFinite(run(expression, { ...options, complex: false, rejectUnderflow: true, onCoordinates: undefined,
+    memory: name === 'M' ? point : options.memory,
+    variables: { ...options.variables, [name]: point, ...(name === 'E' ? {} : { [name.toLowerCase()]: point }) },
+  }), 'The equation result');
+  let value = fn(x);
+  const residualTolerance = 1e-10 * Math.max(1, Math.abs(value));
+  // Ponytail: 80 Newton steps with 20 damping trials; difficult roots need a better guess or a bracketed solver.
+  for (let iterations = 0; iterations < 80; iterations++) {
+    if (value === 0) {
+      const h = Math.cbrt(Number.EPSILON) * Math.max(1, Math.abs(x));
+      let variation = 0;
+      for (const point of [x - h, x + h]) {
+        try { variation = Math.max(variation, Math.abs(fn(point))); } catch (error) { if (error instanceof RangeError) throw error; }
+      }
+      if (variation > Number.MIN_VALUE * 1024) return { value: x, residual: value, iterations };
+      throw new Error('The equation is locally flat or underflows; a root cannot be verified.');
+    }
+    const slope = derivative(fn, x);
+    if (slope === 0) throw new Error('SOLVE reached a zero slope. Try a different initial guess.');
+    const step = finiteResult(value / slope, 'SOLVE could not find a finite Newton step.');
+    if (Math.abs(value) <= residualTolerance && Math.abs(step) <= 1e-10 * Math.max(1, Math.abs(x))) {
+      return { value: x, residual: value, iterations };
+    }
+    let accepted = false;
+    for (let trial = 0; trial < 20; trial++) {
+      const next = x - step * 2 ** -trial;
+      if (!Number.isFinite(next) || next === x) continue;
+      try {
+        const residual = fn(next);
+        if (Math.abs(residual) < Math.abs(value)) { x = next; value = residual; accepted = true; break; }
+      } catch (error) { if (error instanceof RangeError) throw error; }
+    }
+    if (!accepted) throw new Error('SOLVE did not converge. Try an initial guess closer to a root.');
+  }
+  throw new Error('SOLVE did not converge within 80 iterations. Try a different initial guess.');
 }
