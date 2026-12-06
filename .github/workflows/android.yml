@@ -18,6 +18,10 @@ jobs:
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      ANDROID_USER_HOME: ${{ runner.temp }}/100ms-android
+      ANDROID_EMULATOR_HOME: ${{ runner.temp }}/100ms-android
+      ANDROID_AVD_HOME: ${{ runner.temp }}/100ms-android/avd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -33,7 +37,8 @@ jobs:
           npm run build
       - name: Install pinned Android SDK packages
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'system-images;android-35;google_apis;x86_64'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'system-images;android-35;google_apis;x86_64'
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - name: Build unsigned release and isolated test APK
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
@@ -43,9 +48,10 @@ jobs:
       - name: Start Android emulator
         run: |
           sudo chmod a+rw /dev/kvm
-          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name calc100ms --package 'system-images;android-35;google_apis;x86_64' --device pixel_2
-          "$ANDROID_HOME/emulator/emulator" -avd calc100ms -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >test-results/android/emulator.log 2>&1 &
-          adb wait-for-device
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name calc100ms --path "$ANDROID_AVD_HOME/calc100ms.avd" --package 'system-images;android-35;google_apis;x86_64' --device pixel_2
+          "$ANDROID_HOME/emulator/emulator" -avd calc100ms -no-window -no-audio -no-boot-anim -no-snapshot -gpu software >test-results/android/emulator.log 2>&1 &
+          timeout 120 adb wait-for-device
           timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 2; done'
           adb shell input keyevent 82
       - name: Check real Android WebView offline
