@@ -17,6 +17,7 @@ const launch = async () => {
   await device.shell('am start -n ' + pkg + '/.MainActivity');
   page = await (await device.webView({ pkg })).page();
   page.on('pageerror', error => errors.push(error.message));
+  await page.waitForURL('https://appassets.androidplatform.net/assets/index.html', { waitUntil: 'load' });
   await page.locator('#view-toggle').waitFor();
 };
 try {
