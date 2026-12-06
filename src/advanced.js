@@ -1,0 +1,356 @@
+/** Numerical tools for the 100MS workspace. All functions are side-effect free. */
+
+const MAX_DATA_POINTS = 5000;
+const NUMBER_TOKEN = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+
+function requireFinite(value, label = 'Value') {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`${label} must be a finite number.`);
+  }
+  return value;
+}
+
+function finiteResult(value, message = 'The result is outside the supported numerical range.') {
+  if (!Number.isFinite(value)) throw new Error(message);
+  return Object.is(value, -0) ? 0 : value;
+}
+
+function validateDataset(values, label = 'Dataset') {
+  if (!Array.isArray(values) || values.length === 0) throw new Error(`${label} cannot be empty.`);
+  if (values.length > MAX_DATA_POINTS) throw new Error(`Use at most ${MAX_DATA_POINTS} data points.`);
+  values.forEach((value) => requireFinite(value, 'Every data point'));
+}
+
+/** Compensated summation preserves small contributions to ordinary finite sums. */
+function sum(values) {
+  let total = 0;
+  let correction = 0;
+  for (const value of values) {
+    const next = total + value;
+    correction += Math.abs(total) >= Math.abs(value) ? (total - next) + value : (value - next) + total;
+    total = next;
+  }
+  return finiteResult(total + correction);
+}
+
+export function parseDataset(text) {
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Enter at least one number.');
+  const trimmed = text.trim();
+  if (/^[,;]|[,;]$|[,;]\s*[,;]/.test(trimmed)) throw new Error('A data value is missing between separators.');
+  const tokens = trimmed.split(/[,;\s]+/);
+  if (tokens.length > MAX_DATA_POINTS) throw new Error(`Use at most ${MAX_DATA_POINTS} data points.`);
+  return tokens.map((token) => {
+    if (!NUMBER_TOKEN.test(token)) throw new Error(`“${token.slice(0,24)}” is not a valid number.`);
+    return requireFinite(Number(token), 'Every data point');
+  });
+}
+
+export function statistics(values) {
+  validateDataset(values);
+  const count = values.length;
+  const total = sum(values);
+  const mean = total / count;
+  const deviations = values.map((value) => value - mean);
+  const deviationScale = Math.max(...deviations.map(Math.abs));
+  const normalizedSquares = deviationScale === 0 ? 0 : sum(deviations.map((value) => (value / deviationScale) ** 2));
+  const populationStdDev = deviationScale === 0 ? 0 : finiteResult(deviationScale * Math.sqrt(normalizedSquares / count));
+  const sampleStdDev = count < 2 ? null : deviationScale === 0 ? 0 : finiteResult(deviationScale * Math.sqrt(normalizedSquares / (count - 1)));
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(count / 2);
+  const median = count % 2 ? sorted[middle] : sorted[middle - 1] / 2 + sorted[middle] / 2;
+  return {
+    count, sum: total, sumSquares: sum(values.map((value) => finiteResult(value * value))),
+    mean, median, min: sorted[0], max: sorted[count - 1], populationStdDev, sampleStdDev,
+  };
+}
+
+export function linearRegression(xs, ys) {
+  validateDataset(xs, 'X dataset');
+  validateDataset(ys, 'Y dataset');
+  if (xs.length !== ys.length) throw new Error('X and Y must have the same number of values.');
+  if (xs.length < 2) throw new Error('Regression needs at least two pairs.');
+  const meanX = sum(xs) / xs.length;
+  const meanY = sum(ys) / ys.length;
+  const dx = xs.map((x) => x - meanX);
+  const dy = ys.map((y) => y - meanY);
+  const scaleX = Math.max(...dx.map(Math.abs));
+  const scaleY = Math.max(...dy.map(Math.abs));
+  if (scaleX === 0) throw new Error('Regression needs at least two different X values.');
+  const nx = dx.map((x) => x / scaleX);
+  const ny = scaleY === 0 ? dy.map(() => 0) : dy.map((y) => y / scaleY);
+  const xx = sum(nx.map((x) => x * x));
+  const yy = sum(ny.map((y) => y * y));
+  const xy = sum(nx.map((x, i) => x * ny[i]));
+  const slope = finiteResult((scaleY / scaleX) * (xy / xx));
+  const intercept = finiteResult(meanY - slope * meanX);
+  const correlation = scaleY === 0 ? null : Math.max(-1, Math.min(1, xy / Math.sqrt(xx * yy)));
+  return { slope, intercept, correlation, rSquared: correlation === null ? null : correlation * correlation };
+}
+
+/** Signed integer notation, deliberately not fixed-width two's complement. */
+export function convertBase(input, fromBase) {
+  const base = Number(fromBase);
+  if (![2, 8, 10, 16].includes(base)) throw new Error('Choose binary, octal, decimal, or hexadecimal.');
+  if (typeof input !== 'string' || !input.trim()) throw new Error('Enter an integer to convert.');
+  const text = input.trim();
+  const negative = text.startsWith('-');
+  const digits = /^[+-]/.test(text) ? text.slice(1) : text;
+  if (!digits || digits.length > 256) throw new Error('Enter an integer with 1–256 digits.');
+  const patterns = { 2: /^[01]+$/, 8: /^[0-7]+$/, 10: /^\d+$/, 16: /^[0-9a-f]+$/i };
+  if (!patterns[base].test(digits)) throw new Error(`Use only valid base-${base} digits; fractions and prefixes are not supported.`);
+  let value = 0n;
+  for (const digit of digits.toLowerCase()) value = value * BigInt(base) + BigInt(parseInt(digit, 16));
+  if (negative) value = -value;
+  return { binary: value.toString(2), octal: value.toString(8), decimal: value.toString(10), hex: value.toString(16).toUpperCase() };
+}
+
+function root(re, im = 0) {
+  return { re: finiteResult(re), im: finiteResult(im) };
+}
+
+function sortRoots(roots) {
+  return roots.sort((a, b) => a.re - b.re || a.im - b.im);
+}
+
+/** Compute numerator / (a*b) without overflowing a representable final quotient. */
+function divideProduct(numerator, a, b = 1) {
+  if (numerator === 0) return 0;
+  const direct = numerator / a / b;
+  if (Number.isFinite(direct) && direct !== 0) return direct;
+  const magnitude = Math.exp(Math.log(Math.abs(numerator)) - Math.log(Math.abs(a)) - Math.log(Math.abs(b)));
+  if (magnitude === 0) throw new Error('A result is smaller than the supported numerical range.');
+  return finiteResult(Math.sign(numerator) * Math.sign(a) * Math.sign(b) * magnitude);
+}
+
+function variableScale(coefficients) {
+  const leadLog = Math.log(Math.abs(coefficients[0]));
+  let logScale = -Infinity;
+  for (let i = 1; i < coefficients.length; i++) {
+    if (coefficients[i] !== 0) logScale = Math.max(logScale, (Math.log(Math.abs(coefficients[i])) - leadLog) / i);
+  }
+  if (logScale === -Infinity) return 1;
+  const scale = Math.exp(logScale);
+  if (!Number.isFinite(scale) || scale === 0) throw new Error('The roots are outside the supported numerical range.');
+  return scale;
+}
+
+function scaledMonic(coefficients, scale) {
+  const leading = coefficients[0];
+  return coefficients.slice(1).map((value, i) => {
+    if (value === 0) return 0;
+    const direct = value / leading / scale ** (i + 1);
+    if (Number.isFinite(direct) && direct !== 0) return direct;
+    return Math.sign(value) * Math.sign(leading) * Math.exp(Math.log(Math.abs(value)) - Math.log(Math.abs(leading)) - (i + 1) * Math.log(scale));
+  });
+}
+
+function quadratic(a, b, c) {
+  if (a === 0) return [root(finiteResult(-c / b))];
+  if (c === 0) return sortRoots([root(0), root(finiteResult(-b / a))]);
+  const scale = variableScale([a, b, c]);
+  const [B, C] = scaledMonic([a, b, c], scale);
+  let discriminant = B * B - 4 * C;
+  if (Math.abs(discriminant) <= 8 * Number.EPSILON * (B * B + 4 * Math.abs(C))) discriminant = 0;
+  if (discriminant < 0) {
+    const re = (-B / 2) * scale;
+    const im = (Math.sqrt(-discriminant) / 2) * scale;
+    return [root(re, -im), root(re, im)];
+  }
+  const q = -0.5 * (B + (B >= 0 ? 1 : -1) * Math.sqrt(discriminant));
+  const first = q * scale;
+  const second = q === 0 ? first : divideProduct(c, a, first);
+  return sortRoots([root(first), root(second)]);
+}
+
+export function solvePolynomial(coeffs) {
+  if (!Array.isArray(coeffs) || coeffs.length < 1 || coeffs.length > 4) throw new Error('Enter coefficients for a polynomial of degree one, two, or three.');
+  coeffs.forEach((coefficient) => requireFinite(coefficient, 'Every coefficient'));
+  const coefficients = [...coeffs];
+  while (coefficients.length > 1 && coefficients[0] === 0) coefficients.shift();
+  if (coefficients.length === 1) throw new Error(coefficients[0] === 0 ? 'Every value is a solution to this equation.' : 'This constant equation has no solution.');
+  if (coefficients.length === 2) return [root(finiteResult(-coefficients[1] / coefficients[0]))];
+  if (coefficients.length === 3) return quadratic(...coefficients);
+  const [a, b, c, d] = coefficients;
+  if (d === 0) return sortRoots([root(0), ...quadratic(a, b, c)]);
+  const scale = variableScale(coefficients);
+  const [A, B, C] = scaledMonic(coefficients, scale);
+  const shift = A / 3;
+  let p = B - A * shift;
+  let q = 2 * shift ** 3 - shift * B + C;
+  // A triple root magnifies harmless cancellation to a cube-root-sized error.
+  if (Math.abs(p) <= 16 * Number.EPSILON * (Math.abs(B) + Math.abs(A * shift))) p = 0;
+  if (Math.abs(q) <= 16 * Number.EPSILON * (2 * Math.abs(shift ** 3) + Math.abs(shift * B) + Math.abs(C))) q = 0;
+  const qTerm = (q / 2) ** 2;
+  const pTerm = (p / 3) ** 3;
+  let discriminant = qTerm + pTerm;
+  if (Math.abs(discriminant) <= 64 * Number.EPSILON * (qTerm + Math.abs(pTerm))) discriminant = 0;
+  let roots;
+  if (discriminant > 0) {
+    const sqrtD = Math.sqrt(discriminant);
+    const u = Math.cbrt(-q / 2 - Math.sign(q || 1) * sqrtD);
+    const v = u === 0 ? 0 : -p / (3 * u);
+    let depressedReal = u + v;
+    // This expression avoids cancellation when p is positive and q is tiny.
+    if (p > 0) depressedReal = -2 * Math.sqrt(p / 3) * Math.sinh(Math.asinh((3 * q / (2 * p)) * Math.sqrt(3 / p)) / 3);
+    const real = (depressedReal - shift) * scale;
+    const re = (-depressedReal / 2 - shift) * scale;
+    const im = Math.abs((Math.sqrt(3) / 2) * (u - v) * scale);
+    roots = [root(real), root(re, -im), root(re, im)];
+  } else if (discriminant === 0) {
+    const u = Math.cbrt(-q / 2);
+    roots = [root((2 * u - shift) * scale), root((-u - shift) * scale), root((-u - shift) * scale)];
+  } else {
+    const radius = 2 * Math.sqrt(-p / 3);
+    const argument = Math.max(-1, Math.min(1, (3 * q / (2 * p)) * Math.sqrt(-3 / p)));
+    const theta = Math.acos(argument) / 3;
+    roots = [0, 1, 2].map((k) => root((radius * Math.cos(theta - 2 * k * Math.PI / 3) - shift) * scale));
+  }
+  // Two Newton steps improve ordinary real roots without changing complex branches.
+  for (const value of roots) {
+    if (value.im !== 0) continue;
+    let t = value.re / scale;
+    for (let iteration = 0; iteration < 2; iteration++) {
+      const f = ((t + A) * t + B) * t + C;
+      const slope = (3 * t + 2 * A) * t + B;
+      if (Math.abs(slope) <= 32 * Number.EPSILON || !Number.isFinite(f / slope)) break;
+      t -= f / slope;
+    }
+    value.re = finiteResult(t * scale);
+  }
+  // Deflate a dominant real root using the original coefficients. Otherwise
+  // subtracting its shift can erase two much smaller (but representable) roots.
+  const realRoot = roots.filter((value) => value.im === 0).sort((first, second) => Math.abs(second.re) - Math.abs(first.re))[0];
+  if (realRoot && realRoot.re !== 0) {
+    const otherMagnitude = Math.max(...roots.filter((value) => value !== realRoot).map((value) => Math.hypot(value.re, value.im)));
+    if (Math.abs(realRoot.re) > 1e6 * otherMagnitude) {
+      const product = -divideProduct(d, a, realRoot.re);
+      const pairSum = divideProduct(c, a, realRoot.re) - product / realRoot.re;
+      roots = [realRoot, ...quadratic(1, -pairSum, product)];
+    }
+  }
+  if (roots.some((value) => value.re === 0 && value.im === 0)) throw new Error('The coefficient range is too wide to resolve every root reliably.');
+  return sortRoots(roots);
+}
+
+export function solveLinearSystem(matrix, rhs) {
+  if (!Array.isArray(matrix) || ![2, 3].includes(matrix.length) || !Array.isArray(rhs) || rhs.length !== matrix.length) throw new Error('Enter a system with two or three equations and the same number of unknowns.');
+  const n = matrix.length;
+  const augmented = matrix.map((row, i) => {
+    if (!Array.isArray(row) || row.length !== n) throw new Error('Every equation needs one coefficient per unknown.');
+    row.forEach((value) => requireFinite(value, 'Every coefficient'));
+    requireFinite(rhs[i], 'Every right-hand value');
+    const scale = Math.max(...row.map(Math.abs));
+    if (scale === 0) throw new Error('The system has no unique solution.');
+    return [...row.map((value) => value / scale), finiteResult(rhs[i] / scale)];
+  });
+  for (let column = 0; column < n; column++) {
+    let pivot = column;
+    for (let row = column + 1; row < n; row++) if (Math.abs(augmented[row][column]) > Math.abs(augmented[pivot][column])) pivot = row;
+    if (Math.abs(augmented[pivot][column]) < 1e-12) throw new Error('The system is singular or too ill-conditioned for a reliable solution.');
+    [augmented[column], augmented[pivot]] = [augmented[pivot], augmented[column]];
+    for (let row = column + 1; row < n; row++) {
+      const factor = augmented[row][column] / augmented[column][column];
+      for (let index = column; index <= n; index++) augmented[row][index] = finiteResult(augmented[row][index] - factor * augmented[column][index]);
+    }
+  }
+  const answer = Array(n).fill(0);
+  for (let row = n - 1; row >= 0; row--) {
+    let remainder = augmented[row][n];
+    for (let column = row + 1; column < n; column++) remainder -= augmented[row][column] * answer[column];
+    answer[row] = finiteResult(remainder / augmented[row][row]);
+  }
+  return answer;
+}
+
+function sampleFunction(fn, x) {
+  try {
+    const result = fn(x);
+    if (typeof result !== 'number' || !Number.isFinite(result)) throw new Error('non-real result');
+    return result;
+  } catch {
+    throw new Error(`The function is not finite and real near x = ${x.toPrecision(8)}.`);
+  }
+}
+
+export function derivative(fn, x) {
+  if (typeof fn !== 'function') throw new Error('Enter a function of x.');
+  requireFinite(x, 'The evaluation point');
+  const f0 = sampleFunction(fn, x);
+  let h = Math.cbrt(Number.EPSILON) * Math.max(1, Math.abs(x));
+  let previous = null;
+  for (let iteration = 0; iteration < 12; iteration++) {
+    if (x + h === x || x - h === x || h === 0) break;
+    let before;
+    let after;
+    try {
+      before = sampleFunction(fn, x - h);
+      after = sampleFunction(fn, x + h);
+    } catch (error) {
+      if (iteration === 0 && x !== 0 && Math.abs(x) < 1) {
+        h = Math.cbrt(Number.EPSILON) * Math.abs(x);
+        continue;
+      }
+      throw error;
+    }
+    const estimate = finiteResult((after - before) / (2 * h));
+    const oneSidedGap = Math.abs((after - f0) / h - (f0 - before) / h);
+    const tolerance = 2e-7 * Math.max(1, Math.abs(estimate));
+    if (previous !== null && Math.abs(estimate - previous) <= tolerance && oneSidedGap <= 1e-3 * Math.max(1, Math.abs(estimate))) {
+      return finiteResult(estimate + (estimate - previous) / 3);
+    }
+    previous = estimate;
+    h /= 2;
+  }
+  throw new Error('The derivative did not converge. The function may not be differentiable at this point.');
+}
+
+export function integrate(fn, a, b) {
+  if (typeof fn !== 'function') throw new Error('Enter a function of x.');
+  requireFinite(a, 'The lower bound');
+  requireFinite(b, 'The upper bound');
+  if (a === b) return 0;
+  const sign = a < b ? 1 : -1;
+  const lower = Math.min(a, b);
+  const upper = Math.max(a, b);
+  const width = finiteResult(upper - lower, 'The integration interval is too wide.');
+  let evaluations = 0;
+  const sample = (x) => {
+    if (++evaluations > 50000) throw new Error('The integral did not converge within the evaluation limit.');
+    return sampleFunction(fn, x);
+  };
+  const simpson = (left, right, fl, fm, fr) => finiteResult(((right - left) / 6) * (fl + 4 * fm + fr));
+  const pieces = [];
+  // Starting with multiple panels reduces false convergence from simple oscillations.
+  let left = lower;
+  let fl = sample(left);
+  for (let panel = 0; panel < 8; panel++) {
+    const right = panel === 7 ? upper : lower + width * ((panel + 1) / 8);
+    const middle = left + (right - left) / 2;
+    const fm = sample(middle);
+    const fr = sample(right);
+    pieces.push({ left, right, fl, fm, fr, area: simpson(left, right, fl, fm, fr) });
+    left = right;
+    fl = fr;
+  }
+  const initial = sum(pieces.map((piece) => piece.area));
+  const tolerance = 1e-9 * Math.max(1, Math.abs(initial));
+  const adaptive = (left, right, fl, fm, fr, area, budget, depth) => {
+    const middle = left + (right - left) / 2;
+    const q1 = left + (middle - left) / 2;
+    const q3 = middle + (right - middle) / 2;
+    if (q1 === left || q3 === right) throw new Error('The integration interval is too small to resolve reliably.');
+    const f1 = sample(q1);
+    const f3 = sample(q3);
+    const first = simpson(left, middle, fl, f1, fm);
+    const second = simpson(middle, right, fm, f3, fr);
+    const delta = first + second - area;
+    // An independent pair of nonuniform nodes catches simple oscillations that
+    // can alias at all of Simpson's regularly spaced sample points.
+    const offset = (right - left) / (2 * Math.sqrt(3));
+    const gauss = finiteResult(((right - left) / 2) * (sample(middle - offset) + sample(middle + offset)));
+    if (Math.abs(delta) <= 15 * budget && Math.abs(first + second - gauss) <= 15 * budget) return finiteResult(first + second + delta / 15);
+    if (depth === 0) throw new Error('The integral did not converge. Check the interval for discontinuities.');
+    return finiteResult(adaptive(left, middle, fl, f1, fm, first, budget / 2, depth - 1) + adaptive(middle, right, fm, f3, fr, second, budget / 2, depth - 1));
+  };
+  return finiteResult(sign * sum(pieces.map((piece) => adaptive(piece.left, piece.right, piece.fl, piece.fm, piece.fr, piece.area, tolerance / pieces.length, 20))));
+}

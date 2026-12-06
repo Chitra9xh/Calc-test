@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5ef">
+  <meta name="description" content="A beautifully practical 100MS scientific calculator. Explore expressions, complex numbers, statistics, equations, number bases, and calculus in one quiet workspace.">
+  <title>100MS — A little more clarity.</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to calculator</a>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="100MS home">
+        <img src="./favicon.svg" alt="" width="38" height="38">
+        <span>100<span class="brand-ms">MS</span><span class="brand-dot">.</span></span>
+        <span class="brand-descriptor">A LITTLE MORE CLARITY</span>
+      </a>
+      <nav class="header-actions" aria-label="Main navigation">
+        <button class="text-button" id="guide-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4zM13 7a3 3 0 0 1 3-3h5v14h-4a4 4 0 0 0-4 3"/></svg><span>Quick guide</span></button>
+        <span class="header-divider"></span>
+        <button id="theme-toggle" class="icon-button" aria-label="Switch to dark theme" title="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg></button>
+        <a class="source-link" href="https://github.com/Chitra9xh/Calc-test" target="_blank" rel="noopener noreferrer">View source <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main id="workspace">
+      <section class="intro" aria-labelledby="page-title">
+        <div><p class="eyebrow"><span></span> YOUR EVERYDAY SCIENTIFIC COMPANION</p><h1 id="page-title">Big ideas. <span>Precise answers.</span></h1></div>
+        <p class="intro-note">From a quick calculation to your next discovery.<br>A familiar tool, with a little more room to think.</p>
+      </section>
+
+      <div class="mode-tabs" role="tablist" aria-label="Calculator mode">
+        <button id="tab-scientific" class="mode-tab active" role="tab" aria-selected="true" aria-controls="panel-calculator" data-mode="scientific"><span class="tab-symbol" aria-hidden="true">ƒx</span>Scientific<span class="tab-code">COMP</span></button>
+        <button id="tab-complex" class="mode-tab" role="tab" aria-selected="false" aria-controls="panel-calculator" tabindex="-1" data-mode="complex"><span class="tab-symbol" aria-hidden="true">a+bi</span>Complex</button>
+        <button id="tab-statistics" class="mode-tab" role="tab" aria-selected="false" aria-controls="panel-statistics" tabindex="-1" data-mode="statistics"><span class="tab-symbol" aria-hidden="true">σ</span>Statistics</button>
+        <button id="tab-equations" class="mode-tab" role="tab" aria-selected="false" aria-controls="panel-equations" tabindex="-1" data-mode="equations"><span class="tab-symbol" aria-hidden="true">x²</span>Equations</button>
+        <button id="tab-base" class="mode-tab" role="tab" aria-selected="false" aria-controls="panel-base" tabindex="-1" data-mode="base"><span class="tab-symbol" aria-hidden="true">01</span>Base-N</button>
+        <button id="tab-calculus" class="mode-tab" role="tab" aria-selected="false" aria-controls="panel-calculus" tabindex="-1" data-mode="calculus"><span class="tab-symbol" aria-hidden="true">∫</span>Calculus</button>
+      </div>
+
+      <div class="workspace-grid">
+        <div class="main-column">
+          <section id="panel-calculator" class="calculator-card panel" role="tabpanel" aria-labelledby="tab-scientific">
+            <div class="calculator-toolbar">
+              <div class="instrument-label">100MS <span id="instrument-mode">SCIENTIFIC</span></div>
+              <div class="calculator-settings">
+                <div class="angle-switch" role="group" aria-label="Angle unit">
+                  <button data-angle="DEG" class="selected" aria-pressed="true" title="Degrees">DEG</button><button data-angle="RAD" aria-pressed="false" title="Radians">RAD</button><button data-angle="GRAD" aria-pressed="false" title="Gradians">GRAD</button>
+                </div>
+                <label class="sr-only" for="notation">Number display</label><select id="notation" title="Number display"><option value="auto">Auto</option><option value="sci">Sci</option><option value="eng">Eng</option></select>
+              </div>
+            </div>
+            <div class="display" id="display">
+              <div class="display-top"><label for="expression">EXPRESSION</label><div class="display-flags"><span id="memory-flag" hidden>M</span><span id="shift-flag" hidden>SHIFT</span><span id="angle-flag">DEG</span><button class="display-copy" id="copy-result" aria-label="Copy result" title="Copy result"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div></div>
+              <input id="expression" class="expression-input" type="text" placeholder="0" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1000" aria-describedby="expression-hint calc-error">
+              <output id="result" class="result" aria-live="polite" aria-atomic="true">0</output>
+              <div class="display-bottom"><span id="display-status">Ready when you are.</span><span id="answer-preview">Ans = 0</span></div>
+              <p id="calc-error" class="error-message" role="alert" hidden></p>
+            </div>
+            <div id="complex-functions" class="function-strip" hidden><button data-insert="i">i</button><button data-insert="abs(">abs</button><button data-insert="arg(">arg</button><button data-insert="conj(">conj</button><button data-insert="polar(">polar</button><button data-insert="re(">Re</button><button data-insert="im(">Im</button></div>
+            <div class="keypad" aria-label="Scientific calculator keypad">
+              <button class="key key-shift" data-action="shift" aria-pressed="false" aria-label="Toggle alternate functions">SHIFT</button>
+              <button class="key key-function" data-insert="(" aria-label="Open parenthesis">(</button><button class="key key-function" data-insert=")" aria-label="Close parenthesis">)</button>
+              <button class="key key-function" data-action="memory-add" data-alt-label="M−" aria-label="Add to memory"><span class="key-alternate">M−</span><span class="key-label">M+</span></button>
+              <button class="key key-function" data-action="memory-recall" aria-label="Recall memory">MR</button><button class="key key-function" data-action="memory-clear" aria-label="Clear memory">MC</button>
+
+              <button class="key key-function" data-insert="^2" data-alt="^3" data-alt-label="x³" aria-label="Square"><span class="key-alternate">x³</span><span class="key-label">x²</span></button>
+              <button class="key key-function" data-insert="^" data-alt="root(" data-alt-label="ʸ√x" aria-label="Power"><span class="key-alternate">ʸ√x</span><span class="key-label">xʸ</span></button>
+              <button class="key key-function" data-insert="sqrt(" data-alt="cbrt(" data-alt-label="∛" aria-label="Square root"><span class="key-alternate">∛</span><span class="key-label">√</span></button>
+              <button class="key key-function" data-insert="log(" data-alt="10^(" data-alt-label="10ˣ" aria-label="Logarithm base ten"><span class="key-alternate">10ˣ</span><span class="key-label">log</span></button>
+              <button class="key key-function" data-insert="ln(" data-alt="exp(" data-alt-label="eˣ" aria-label="Natural logarithm"><span class="key-alternate">eˣ</span><span class="key-label">ln</span></button>
+              <button class="key key-function" data-insert="%" data-alt="mod(" data-alt-label="mod" aria-label="Percent"><span class="key-alternate">mod</span><span class="key-label">%</span></button>
+
+              <button class="key key-function" data-insert="sin(" data-alt="asin(" data-alt-label="sin⁻¹" aria-label="Sine"><span class="key-alternate">sin⁻¹</span><span class="key-label">sin</span></button>
+              <button class="key key-function" data-insert="cos(" data-alt="acos(" data-alt-label="cos⁻¹" aria-label="Cosine"><span class="key-alternate">cos⁻¹</span><span class="key-label">cos</span></button>
+              <button class="key key-function" data-insert="tan(" data-alt="atan(" data-alt-label="tan⁻¹" aria-label="Tangent"><span class="key-alternate">tan⁻¹</span><span class="key-label">tan</span></button>
+              <button class="key key-function" data-insert="pi" data-alt="e" data-alt-label="e" aria-label="Pi"><span class="key-alternate">e</span><span class="key-label">π</span></button>
+              <button class="key key-function" data-insert="!" data-alt="nCr(" data-alt-label="nCr" aria-label="Factorial"><span class="key-alternate">nCr</span><span class="key-label">x!</span></button>
+              <button class="key key-function" data-insert="^(-1)" data-alt="nPr(" data-alt-label="nPr" aria-label="Reciprocal"><span class="key-alternate">nPr</span><span class="key-label">1/x</span></button>
+
+              <button class="key key-number" data-insert="7">7</button><button class="key key-number" data-insert="8">8</button><button class="key key-number" data-insert="9">9</button><button class="key key-delete" data-action="delete" aria-label="Delete previous character">DEL</button><button class="key key-clear" data-action="clear" aria-label="Clear expression">AC</button><button class="key key-operator" data-insert="/" aria-label="Divide">÷</button>
+              <button class="key key-number" data-insert="4">4</button><button class="key key-number" data-insert="5">5</button><button class="key key-number" data-insert="6">6</button><button class="key key-function" data-action="exponent" aria-label="Scientific exponent">×10ⁿ</button><button class="key key-function" data-insert="Ans" aria-label="Previous answer">Ans</button><button class="key key-operator" data-insert="*" aria-label="Multiply">×</button>
+              <button class="key key-number" data-insert="1">1</button><button class="key key-number" data-insert="2">2</button><button class="key key-number" data-insert="3">3</button><button class="key key-function" data-action="negate" aria-label="Change sign">+/−</button><button class="key key-function" data-action="fraction" aria-label="Toggle fraction display" aria-pressed="false">S⇔D</button><button class="key key-operator" data-insert="-" aria-label="Subtract">−</button>
+              <button class="key key-number" data-insert="0">0</button><button class="key key-number" data-insert="." aria-label="Decimal point">.</button><button class="key key-function" data-insert="," aria-label="Function argument separator">,</button><button class="key key-equals" data-action="equals" aria-label="Calculate result">=<span>ENTER ↵</span></button><button class="key key-operator" data-insert="+" aria-label="Add">+</button>
+            </div>
+            <details class="more-functions"><summary>More functions <span>Hyperbolic · rounding · variables</span><span class="details-plus" aria-hidden="true">+</span></summary><div class="function-strip"><button data-insert="sinh(">sinh</button><button data-insert="cosh(">cosh</button><button data-insert="tanh(">tanh</button><button data-insert="asinh(">asinh</button><button data-insert="acosh(">acosh</button><button data-insert="atanh(">atanh</button><button data-insert="abs(">abs</button><button data-insert="floor(">floor</button><button data-insert="ceil(">ceil</button><button data-insert="round(">round</button><button data-insert="random()">Ran#</button><button data-insert="M">M</button><button data-insert="x">x</button><label class="variable-label">x = <input id="variable-x" value="0" type="text" inputmode="decimal" aria-label="Value of variable x"></label></div></details>
+          </section>
+
+          <section id="panel-statistics" class="tool-card panel" role="tabpanel" aria-labelledby="tab-statistics" hidden>
+            <div class="tool-heading"><span class="tool-symbol">σ</span><div><p class="eyebrow">SD / REG</p><h2>Find the pattern.</h2><p>Descriptive statistics and linear regression.</p></div></div>
+            <form id="stats-form"><label for="stats-kind">Calculation</label><select id="stats-kind"><option value="summary">Descriptive statistics</option><option value="regression">Linear regression · y = a + bx</option></select><label for="stats-data" id="stats-data-label">Your data</label><textarea id="stats-data" rows="4" placeholder="55, 54, 51, 55, 53, 53, 54, 52" required></textarea><p class="field-hint">Separate numbers with commas, spaces, or new lines. Up to 5,000 values.</p><div id="stats-y-field" hidden><label for="stats-y">Corresponding y values</label><textarea id="stats-y" rows="3" placeholder="3, 5, 7, 9"></textarea><p class="field-hint">Enter the same number of x and y values, in matching order.</p></div><div class="form-actions"><button class="primary-button" type="submit">Calculate statistics <span>↗</span></button><button type="button" class="text-button" id="stats-example">Use an example</button></div><p id="stats-error" class="error-message" role="alert" hidden></p></form><div id="stats-results" class="tool-results" aria-live="polite"></div>
+          </section>
+
+          <section id="panel-equations" class="tool-card panel" role="tabpanel" aria-labelledby="tab-equations" hidden>
+            <div class="tool-heading"><span class="tool-symbol">x²</span><div><p class="eyebrow">EQN</p><h2>Meet your unknowns.</h2><p>Polynomial roots and simultaneous equations.</p></div></div>
+            <form id="equation-form"><label for="equation-kind">Equation type</label><select id="equation-kind"><option value="quadratic">Quadratic · ax² + bx + c = 0</option><option value="cubic">Cubic · ax³ + bx² + cx + d = 0</option><option value="system2">Simultaneous · 2 unknowns</option><option value="system3">Simultaneous · 3 unknowns</option></select><div id="equation-fields"></div><div class="form-actions"><button class="primary-button" type="submit">Solve equation <span>↗</span></button><button type="button" class="text-button" id="equation-example">Use an example</button></div><p id="equation-error" class="error-message" role="alert" hidden></p></form><div id="equation-results" class="tool-results" aria-live="polite"></div>
+          </section>
+
+          <section id="panel-base" class="tool-card panel" role="tabpanel" aria-labelledby="tab-base" hidden>
+            <div class="tool-heading"><span class="tool-symbol">01</span><div><p class="eyebrow">BASE-N</p><h2>A different perspective.</h2><p>One integer, four number systems.</p></div></div>
+            <form id="base-form"><div class="form-row"><div><label for="base-from">Input base</label><select id="base-from"><option value="10">Decimal · DEC</option><option value="2">Binary · BIN</option><option value="8">Octal · OCT</option><option value="16">Hexadecimal · HEX</option></select></div><div class="grow"><label for="base-input">Integer</label><input id="base-input" type="text" placeholder="45" autocomplete="off" spellcheck="false" maxlength="257" required></div></div><p class="field-hint">Exact integer conversion, up to 256 digits. Negative numbers use a minus sign.</p><div class="form-actions"><button class="primary-button" type="submit">Convert number <span>↗</span></button><button type="button" class="text-button" id="base-example">Try 45</button></div><p id="base-error" class="error-message" role="alert" hidden></p></form><div id="base-results" class="tool-results" aria-live="polite"></div>
+          </section>
+
+          <section id="panel-calculus" class="tool-card panel" role="tabpanel" aria-labelledby="tab-calculus" hidden>
+            <div class="tool-heading"><span class="tool-symbol">∫</span><div><p class="eyebrow">NUMERICAL CALCULUS</p><h2>Explore the change.</h2><p>Numerical derivatives and definite integrals.</p></div></div>
+            <form id="calculus-form"><label for="calculus-kind">Operation</label><select id="calculus-kind"><option value="integral">Definite integral · ∫ f(x) dx</option><option value="derivative">Derivative at a point · f′(x)</option></select><label for="calculus-expression">Function f(x)</label><input id="calculus-expression" type="text" placeholder="x^2" value="x^2" autocomplete="off" spellcheck="false" maxlength="1000" required><div class="form-row"><div class="grow"><label for="calculus-a" id="calculus-a-label">Lower bound a</label><input id="calculus-a" type="text" inputmode="decimal" value="0" required></div><div class="grow" id="calculus-b-field"><label for="calculus-b">Upper bound b</label><input id="calculus-b" type="text" inputmode="decimal" value="3"></div></div><p class="field-hint">Uses the current angle unit: <strong id="calculus-angle">DEG</strong>. Select the unit in Scientific mode. Use smooth, continuous real functions.</p><div class="form-actions"><button class="primary-button" type="submit">Calculate <span>↗</span></button></div><p id="calculus-error" class="error-message" role="alert" hidden></p></form><div id="calculus-results" class="tool-results" aria-live="polite"></div>
+          </section>
+
+          <div id="expression-hint" class="keyboard-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 15h8"/></svg><span>Your keyboard is welcome here.</span><span class="shortcut"><kbd>Enter</kbd> calculate</span><span class="shortcut"><kbd>Esc</kbd> clear</span></div>
+        </div>
+
+        <aside class="sidebar" aria-label="Calculation history and tips">
+          <section class="history-card">
+            <div class="sidebar-heading"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7M12 7v5l3 2"/></svg>History <span id="history-count">0</span></h2><button class="icon-button" id="history-clear" aria-label="Clear calculation history" title="Clear history" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>
+            <div id="history-list" class="history-list"></div>
+            <div class="history-footer"><span><span class="privacy-dot"></span> Saved on this device</span><button id="history-export" class="text-button" disabled>Export <span aria-hidden="true">↓</span></button></div>
+          </section>
+          <section class="explore-card"><p class="eyebrow">A LITTLE INSPIRATION</p><h2>Start with a little “what if”.</h2><div class="example-list"><button data-example="sin(30)^2 + cos(30)^2" data-example-angle="DEG"><span><span class="example-label">THE TRIG IDENTITY</span><span class="example-expression">sin²(30°) + cos²(30°)</span></span><span class="example-arrow">↗</span></button><button data-example="nCr(10, 3)"><span><span class="example-label">POSSIBILITIES, COUNTED</span><span class="example-expression">10 choose 3</span></span><span class="example-arrow">↗</span></button><button data-example="2/3 + 1/5"><span><span class="example-label">A FRACTION OF THE EFFORT</span><span class="example-expression">⅔ + ⅕</span></span><span class="example-arrow">↗</span></button></div><div class="tip"><span class="tip-icon" aria-hidden="true">✳</span><p><strong>A second layer of possibility.</strong><br>Tap <b>SHIFT</b> to explore the functions above each key.</p></div></section>
+        </aside>
+      </div>
+    </main>
+    <footer class="site-footer"><p><span class="footer-mark" aria-hidden="true">∑</span> A classic tool. A fresh perspective.</p><p>100MS <span>·</span> Made for curious minds.</p></footer>
+  </div>
+
+  <dialog id="guide-dialog" aria-labelledby="guide-title"><div class="dialog-heading"><div><p class="eyebrow">GET TO KNOW YOUR WORKSPACE</p><h2 id="guide-title">A few keys to clarity.</h2></div><button id="guide-close" class="icon-button" aria-label="Close guide">×</button></div><div class="guide-content"><section><h3>Make yourself at home</h3><p>Type an expression or use the keypad. Press <kbd>Enter</kbd> or <b>=</b> to calculate, <kbd>Backspace</kbd> to edit, and <kbd>Esc</kbd> to clear the current expression. Arrow keys move the cursor. After an answer, an operator continues with Ans; a number starts a new calculation.</p><p>Use <b>SHIFT</b> for alternate functions. Function keys open a parenthesis; finish with <b>)</b>. For example: <code>sin(30)</code>, <code>nCr(10,3)</code>, <code>root(27,3)</code>. Scientific notation uses <code>1.5e6</code>. The <b>×10ⁿ</b> key inserts <code>*10^</code>; follow it with the exponent.</p></section><section><h3>Small settings, big differences</h3><p><b>DEG / RAD / GRAD</b> applies to trigonometry, inverse trigonometry, complex arguments, and calculus. <b>S⇔D</b> shows a fraction approximation. <b>Auto / Sci / Eng</b> changes how numbers are displayed, keeping the full stored result.</p><p><b>M+</b> adds the current expression's result to memory; <b>SHIFT → M−</b> subtracts it. <b>MR</b> inserts M, and <b>MC</b> clears it. <b>Ans</b> is the last successful result. Set <b>x</b> under More functions to evaluate an expression with a variable.</p></section><section><h3>A workspace for every question</h3><p><b>Complex:</b> use <code>i</code>, <code>conj(2+3i)</code>, <code>abs(3+4i)</code>, <code>arg(1+i)</code>, or <code>polar(2,30)</code>. <b>Statistics:</b> summary statistics or linear regression. <b>Equations:</b> quadratic/cubic roots and 2×2 or 3×3 linear systems. <b>Base-N:</b> exact signed integer conversion. <b>Calculus:</b> approximate real derivatives and definite integrals.</p></section><section><h3>A note on precision</h3><p>This is an independent fx-100MS-inspired tool, with an original interface. It uses floating-point arithmetic and displays up to 12 significant digits. It does not emulate every hardware function. Percent means division by 100; <code>200 + 10%</code> is <code>200.1</code>.</p><p>Powers associate right to left: <code>2^3^2 = 512</code>. Powers precede unary minus: <code>-2^2 = -4</code>. Multiplication, division, and implied multiplication have equal priority and run left to right: <code>6/2(1+2) = 9</code>. Use parentheses to make your intent clear. Complex functions with unsupported arguments show an error. Numerical calculus requires smooth real functions; a result is an approximation, not a proof of convergence.</p></section><section><h3>Your calculations stay yours</h3><p>History, memory, the last answer, and settings are stored in this browser. Nothing is sent to a calculation server. Clear history with the bin icon or export it as a text file. History keeps your latest 50 calculations. In a browser that blocks storage, the calculator works for the current session.</p></section></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><div class="noscript">Please enable JavaScript to use the calculator. All calculations run in your browser.</div></noscript>
+</body>
+</html>
