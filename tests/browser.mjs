@@ -460,26 +460,41 @@ try {
   await phonePage.goto(`http://127.0.0.1:${port}`,{waitUntil:'networkidle'});
   assert.ok(await phonePage.locator('#hardware-view').isVisible(), 'Fresh phones start in hardware view.');
   assert.equal((await phonePage.locator('.hw-maker').textContent()).trim(), 'Chitra9xh');
-  assert.equal((await phonePage.locator('.hw-edition').textContent()).trim(), '2nd edition');
-  assert.ok(!(await phonePage.locator('.site-footer').textContent()).includes('Chitra9xh'), 'Maker credit must not appear in the footer.');
+  const repoLink = phonePage.locator('.hw-repo-link');
+  assert.equal((await repoLink.textContent()).trim(), 'Github Repo');
+  assert.equal(await repoLink.getAttribute('href'), 'https://github.com/Chitra9xh/Calc-test');
+  assert.equal(await phonePage.locator('.site-footer, .hw-caption, .hw-series, .hw-edition').count(), 0, 'No obsolete credits or footer below the calculator.');
+  assert.equal(await repoLink.evaluate(el => getComputedStyle(el).touchAction), 'manipulation');
+  assert.ok(await repoLink.evaluate(el => {
+    const box = el.getBoundingClientRect(), x = (box.left+box.right)/2, y = (box.top+box.bottom)/2;
+    return [-12,0,12].every(dy => document.elementFromPoint(x,y+dy)?.closest('a') === el);
+  }), 'Github Repo must have a comfortably tappable area.');
   assert.ok(await phonePage.evaluate(() => {
     const shell = document.querySelector('.hardware-shell').getBoundingClientRect();
     const brand = document.querySelector('.hw-brand-mark strong').getBoundingClientRect();
     const maker = document.querySelector('.hw-maker').getBoundingClientRect();
     const model = document.querySelector('.hw-model-mark > span').getBoundingClientRect();
-    const edition = document.querySelector('.hw-edition').getBoundingClientRect();
-    return maker.top >= brand.bottom && edition.top >= model.bottom &&
+    const repo = document.querySelector('.hw-repo-link').getBoundingClientRect();
+    return maker.top >= brand.bottom && repo.top >= model.bottom &&
       maker.left >= shell.left && maker.right <= shell.right &&
-      edition.left >= shell.left && edition.right <= shell.right &&
-      maker.right < edition.left;
-  }), 'Maker and edition engravings must occupy separate areas on the shell.');
-  check('Brand engraving inside left and right header areas, absent below calculator');
+      repo.left >= shell.left && repo.right <= shell.right &&
+      repo.height >= 24 && maker.right < repo.left;
+  }), 'Maker engraving and Github Repo link must occupy separate areas within the shell.');
+  check('Creator engraving and Github Repo link occupy marked casing areas with no text below');
   assert.ok(await phonePage.locator('#hw-expression').evaluate(element => element.readOnly));
   await hardwareKeys(phonePage,'7','mul','8','equals'); assert.equal(await hardwareResult(phonePage),'56');
+  // The previous segmented answer should not be rebuilt just because formula keys are pressed.
+  assert.equal(await phonePage.locator('#hw-result svg').count(), 1);
+  await phonePage.locator('#hw-result svg').evaluate(node => node.dataset.reused = 'yes');
+  await hardwareKeys(phonePage,'1','2','3');
+  assert.equal(await phonePage.locator('#hw-result svg').getAttribute('data-reused'), 'yes');
+  await hardwareKeys(phonePage,'equals'); assert.equal(await hardwareResult(phonePage),'123');
+  assert.equal(await phonePage.locator('#hw-result svg').getAttribute('data-reused'), null);
   assert.ok(await phonePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await phonePage.screenshot({path:fileURLToPath(new URL('hardware-phone.png',screenshots)),fullPage:true});
   await phonePage.setViewportSize({width:320,height:740});
   assert.ok(await phonePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Hardware view fits 320px phones.');
+  assert.ok(await repoLink.isVisible(), 'The right-side Github Repo link remains visible at 320px.');
   await hardwareKeys(phonePage,'ac'); await phonePage.locator('[data-hw-key="1"]').focus(); await phonePage.keyboard.press('Enter');
   assert.equal(await phonePage.locator('#hw-expression').inputValue(),'1');
   await phonePage.locator('#view-toggle').click(); await phonePage.reload({waitUntil:'networkidle'});

@@ -160,6 +160,9 @@ try {
   console.log('✓ Hosted scientific functions, calculus, SOLVE, complex arithmetic, quadratic prediction, and BASE logic pass.');
   await page.locator('[data-mode="scientific"]').click();
   await page.locator('#view-toggle').click(); assert.ok(await page.locator('#hardware-view').isVisible());
+  assert.equal((await page.locator('.hw-repo-link').textContent()).trim(), 'Github Repo');
+  assert.equal(await page.locator('.hw-repo-link').getAttribute('href'), 'https://github.com/Chitra9xh/Calc-test');
+  assert.equal(await page.locator('.hw-edition, .hw-series, .hw-caption, .site-footer').count(), 0, 'No obsolete labels or footer below the calculator.');
   for (const key of ['ac','2','add','3','mul','4','equals']) await page.locator(`[data-hw-key="${key}"]`).click();
   assert.equal((await page.locator('#hw-result').textContent()).trim(),'14');
   await page.locator('#view-toggle').click(); assert.ok(await page.locator('#hardware-view').isHidden());
