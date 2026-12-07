@@ -27,11 +27,11 @@ if (bundledApp) {
   new ResizeObserver(schedule).observe(panel);
   window.addEventListener('resize',schedule);
 }
-let prompt;
+let prompt, updateReady = false;
 const standalone = matchMedia('(display-mode: standalone)');
-const sync = () => { open.hidden = bundledApp || standalone.matches || navigator.standalone === true; };
+const sync = () => { open.hidden = !updateReady && (bundledApp || standalone.matches || navigator.standalone === true); };
 sync(); standalone.addEventListener('change',sync);
-open.addEventListener('click',() => dialog.showModal());
+open.addEventListener('click',() => updateReady ? location.reload() : dialog.showModal());
 document.querySelector('#install-close').addEventListener('click',() => dialog.close());
 window.addEventListener('beforeinstallprompt',event => {
   event.preventDefault(); prompt = event; install.hidden = false;
@@ -47,8 +47,20 @@ install.addEventListener('click',async () => {
 window.addEventListener('appinstalled',() => { prompt = null; install.hidden = true; open.hidden = true; dialog.close(); });
 
 if (!bundledApp && 'serviceWorker' in navigator && window.isSecureContext) {
+  let controller = navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    const previous = controller;
+    controller = navigator.serviceWorker.controller;
+    if (!previous || !controller || previous === controller) return;
+    updateReady = true;
+    open.textContent = '↻ Update';
+    open.setAttribute('aria-label', 'Reload to update the calculator');
+    status.textContent = 'Update ready. Press Update to reload with your saved calculations.';
+    sync();
+  });
   navigator.serviceWorker.register(new URL('../sw.js',import.meta.url),{updateViaCache:'none'}).then(registration => {
     const update = async () => {
+      if (updateReady) return;
       if (registration.waiting) status.textContent = 'Update ready. Close all 100MS windows and reopen to use it.';
       else if (registration.active && 'caches' in window && (await caches.keys()).some(key => key.startsWith('100ms:' + registration.scope + ':'))) status.textContent = 'Offline ready. You can reopen and calculate without a connection.';
     };

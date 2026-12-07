@@ -11,6 +11,8 @@ self.addEventListener('install', event => {
     try {
       const cache = await caches.open(cacheName);
       await cache.addAll(assets.map(([path,integrity]) => new Request(new URL(path,self.registration.scope),{cache:'reload',integrity})));
+      // Complete releases can take over without waiting for every old tab to close.
+      await self.skipWaiting();
     } catch (error) {
       await caches.delete(cacheName);
       throw error;
@@ -18,9 +20,12 @@ self.addEventListener('install', event => {
   })());
 });
 
-// Keep an open calculation on its current release. Updates activate after its windows close.
+// Existing pages retain their running state until the user elects to reload.
 self.addEventListener('activate', event => {
-  if (release) event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith(prefix) && key !== cacheName).map(key => caches.delete(key)))));
+  if (release) event.waitUntil(Promise.all([
+    self.clients.claim(),
+    caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith(prefix) && key !== cacheName).map(key => caches.delete(key))))
+  ]));
 });
 
 self.addEventListener('fetch', event => {
