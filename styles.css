@@ -198,10 +198,9 @@ kbd { display: inline-block; font: 8px/1.5 inherit; padding: 1px 5px; border: 1p
 .tip strong { color: var(--ink); font-weight: 500; }
 .tip b { font-size: 8px; }
 .tip-icon { color: var(--accent); font-size: 22px; line-height: 1.2; }
-.site-footer { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 24px 0 23px; margin-top: 15px; border-top: 1px solid var(--line); color: var(--faint); font-size: 9px; }
+.site-footer { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 24px 0 23px; margin-top: 15px; border-top: 1px solid var(--line); color: var(--ink); font-size: 12px; }
 .site-footer p { display: flex; align-items: center; gap: 9px; }
-.footer-mark { font-family: Georgia, serif; font-size: 18px; color: var(--muted); }
-.site-footer p:last-child span { margin: 0 3px; }
+.site-footer a { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Focused, working tools share the same workspace and form language. */
 .tool-card { border: 1px solid var(--line); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); padding: 30px; min-height: 584px; }
@@ -342,7 +341,6 @@ dialog::backdrop { background: #15201888; backdrop-filter: blur(3px); }
   .example-label { font-size: 8px; }
   .tip { margin: 0 -21px; padding: 15px 19px; font-size: 10px; }
   .site-footer { flex-direction: column; gap: 4px; padding: 20px 0; margin-top: 25px; }
-  .site-footer p:last-child { font-size: 8px; }
   .tool-card { padding: 22px 18px; min-height: 500px; }
   .tool-heading { gap: 13px; padding-bottom: 20px; margin-bottom: 20px; }
   .tool-heading h2 { font-size: 23px; }
@@ -415,7 +413,8 @@ dialog::backdrop { background: #15201888; backdrop-filter: blur(3px); }
 .hardware-active .brand { font-size: 22px; }
 .hardware-active .brand img { width: 30px; height: 30px; }
 .hardware-active .brand-descriptor, .hardware-active #guide-open, .hardware-active .header-divider, .hardware-active .source-link,
-.hardware-active main > .intro, .hardware-active main > .mode-tabs, .hardware-active main > .workspace-grid, .hardware-active .site-footer { display: none; }
+.hardware-active main > .intro, .hardware-active main > .mode-tabs, .hardware-active main > .workspace-grid { display: none; }
+.hardware-active .site-footer { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 20px; margin-top: 0; padding: 6px 0; }
 #hardware-view { padding: 22px 0 28px; }
 .hardware-shell {
   --hw-gold: #d6d18c; --hw-red: #f5c1cc; --hw-green: #c1d3af; --hw-blue: #bdcbea;
