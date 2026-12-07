@@ -219,25 +219,22 @@ try {
     assert.equal(await calculate('2+3'),'5','The previous release remains usable offline after a rejected update.');
     await context.setOffline(false);
     testRelease = 'test-next'; corruptAsset = false;
-    const createdWorker = context.waitForEvent('serviceworker');
     assert.equal(await updateWorker(page),'installed');
-    assert.ok(await page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting),'An update waits while a calculation is open.');
-    const waitingWorker = await createdWorker;
-    await waitingWorker.evaluate(() => {
-      self.testActivated = new Promise((resolve,reject) => {
-        const timer = setTimeout(() => reject(new Error('Activation timed out.')),15000);
-        self.addEventListener('activate',() => { clearTimeout(timer); resolve(true); },{once:true});
-      });
-    });
-    await page.close();
-    await waitingWorker.evaluate(() => self.testActivated);
-    page = await context.newPage();
-    page.on('pageerror',error => errors.push(error.message));
-    await page.goto(base.href,{waitUntil:'networkidle'});
+    await page.waitForFunction(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      return !registration.waiting && registration.active?.state === 'activated' &&
+        (await caches.keys()).some(name => name.endsWith(':test-next'));
+    },null,{timeout:20000});
+    assert.ok(await page.locator('#install-open').isVisible(), 'Existing tabs must be offered a visible Update control.');
+    assert.equal(await page.locator('#install-open').getAttribute('aria-label'),'Reload to update the calculator');
+    assert.equal(await calculate('2+3'),'5','Existing calculations remain usable until Update is clicked.');
+    await page.locator('#install-open').click();
+    await page.waitForLoadState('networkidle');
+    assert.equal(await calculate('6+7'),'13','Reloaded app uses the newly active worker.');
     const finalCaches = await page.evaluate(() => caches.keys());
     assert.ok(finalCaches.includes('unrelated-project'));
     assert.deepEqual(finalCaches.filter(name => name.startsWith('100ms:')),['100ms:' + base.href + ':test-next']);
-    console.log('✓ Incomplete releases preserve the old offline app; complete updates wait, activate, and clean only this app’s caches.');
+    console.log('✓ Corrupt updates preserve offline data; verified updates activate with old tabs open and offer a safe user-controlled reload.');
   }
   assert.deepEqual(errors, [], 'Browser JavaScript errors on the hosted page.');
   assert.deepEqual(failedRequests, [], 'Missing assets or failed network requests on the hosted page.');
