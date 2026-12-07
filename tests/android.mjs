@@ -53,9 +53,9 @@ try {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } };
   const result = async () => (await page.locator('#hw-result .sr-only').textContent()).trim();
-  const faceFits = () => ['#hw-expression', '[data-hw-key="equals"]', '#view-toggle'].every(selector => {
-    const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
-    return top >= 0 && bottom <= innerHeight + 1;
+  const faceFits = () => ['#hw-expression', '[data-hw-key="equals"]', '#view-toggle', '.site-footer a'].every(selector => {
+    const { top, bottom, height } = document.querySelector(selector).getBoundingClientRect();
+    return height > 0 && top >= 0 && bottom <= innerHeight + 1;
   });
   console.log('Android layout', JSON.stringify(await page.evaluate(() => ({ width: innerWidth, height: innerHeight, userAgent: navigator.userAgent, transform: document.querySelector('.hardware-shell').style.transform, key: document.querySelector('[data-hw-key="5"]').getBoundingClientRect().toJSON() }))));
   await device.screenshot({ path: fileURLToPath(new URL('android-initial.png', output)) });
@@ -90,8 +90,34 @@ try {
     return values.every(status => status === 0 || status === 404);
   });
   assert.ok(blocked, 'Remote and unbundled resources must not be served.');
+  await page.locator('#view-toggle').click();
+  await page.waitForFunction(faceFits);
+  const previousResult = await result();
+  const repository = 'https://github.com/Chitra9xh/Calc-test';
+  const browser = (await device.shell('cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d ' + repository)).toString().trim().split('\n').at(-1);
+  assert.match(browser, /^[\w.]+\/[\w.$]+$/);
+  const browserPackage = browser.split('/')[0];
+  await device.shell('am force-stop ' + browserPackage);
+  const point = await page.locator('.site-footer a').evaluate(link => {
+    const box = link.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+    return { x, y, height: box.height, hit: document.elementFromPoint(x,y)?.closest('a') === link };
+  });
+  assert.ok(point.hit && point.height >= 24, 'The unscaled repository link must receive the touch.');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point.x, y: point.y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  let opened = false;
+  for (let attempt = 0; attempt < 30 && !opened; attempt++) {
+    const activity = (await device.shell('dumpsys activity activities')).toString().split('\n');
+    opened = activity.some(line => line.includes('act=android.intent.action.VIEW') && line.includes('android.intent.category.BROWSABLE') && line.includes('dat=' + repository + ' ') && line.includes('cmp=' + browserPackage + '/')) && activity.some(line => /\b(?:topResumedActivity|mResumedActivity)\b/.test(line) && line.includes(browserPackage + '/'));
+    if (!opened) await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  assert.ok(opened, 'A real footer tap must open the exact repository URL in the external browser.');
+  assert.equal(page.url(), 'https://appassets.androidplatform.net/assets/index.html');
+  await device.shell('am start -n ' + pkg + '/.MainActivity');
+  await page.waitForFunction(faceFits);
+  assert.equal(await result(), previousResult);
   assert.deepEqual(errors, []);
-  console.log('✓ Android bundled offline launch, nCr/nPr, memory after restart, both views, and blocked external/unbundled resources.');
+  console.log('✓ Android bundled offline launch, nCr/nPr, memory after restart, both views, footer browser handoff, and blocked external/unbundled resources.');
 } finally {
   await device.shell('am force-stop ' + pkg).catch(() => {});
   await device.close();

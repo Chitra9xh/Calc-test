@@ -1,6 +1,8 @@
 package io.github.chitra9xh.calc100ms;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -15,6 +17,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -70,6 +73,11 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request.isForMainFrame() && request.hasGesture() && "https://github.com/Chitra9xh/Calc-test".equals(request.getUrl().toString())) {
+                    try { MainActivity.this.startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()).addCategory(Intent.CATEGORY_BROWSABLE)); }
+                    catch (ActivityNotFoundException error) { Toast.makeText(MainActivity.this, "No browser is available to open the repository.", Toast.LENGTH_SHORT).show(); }
+                    return true;
+                }
                 return !local(request.getUrl()) || !"/assets/index.html".equals(request.getUrl().getPath());
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
