@@ -465,6 +465,10 @@ try {
   assert.equal(await repoLink.getAttribute('href'), 'https://github.com/Chitra9xh/Calc-test');
   assert.equal(await phonePage.locator('.site-footer, .hw-caption, .hw-series, .hw-edition').count(), 0, 'No obsolete credits or footer below the calculator.');
   assert.equal(await repoLink.evaluate(el => getComputedStyle(el).touchAction), 'manipulation');
+  assert.ok(await repoLink.evaluate(el => {
+    const box = el.getBoundingClientRect(), x = (box.left+box.right)/2, y = (box.top+box.bottom)/2;
+    return [-12,0,12].every(dy => document.elementFromPoint(x,y+dy)?.closest('a') === el);
+  }), 'Github Repo must have a comfortably tappable area.');
   assert.ok(await phonePage.evaluate(() => {
     const shell = document.querySelector('.hardware-shell').getBoundingClientRect();
     const brand = document.querySelector('.hw-brand-mark strong').getBoundingClientRect();
