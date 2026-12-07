@@ -52,7 +52,8 @@ try {
       maker.top >= brand.bottom && repo.top >= model.bottom &&
       maker.left >= shell.left && maker.right <= shell.right &&
       repo.left >= shell.left && repo.right <= shell.right &&
-      repo.height >= 24 && maker.right < repo.left &&
+      maker.right < repo.left &&
+      [-12, 0, 12].every(offset => document.elementFromPoint((repo.left+repo.right)/2,(repo.top+repo.bottom)/2+offset)?.closest('a') === link) &&
       !document.querySelector('.site-footer, .hw-caption, .hw-series, .hw-edition');
   }), 'Maker and Github Repo must sit on the Android calculator, with no footer.');
   assert.ok(await page.locator('#install-open').isHidden());
@@ -116,9 +117,9 @@ try {
   await device.shell('am force-stop ' + browserPackage);
   const point = await page.locator('.hw-repo-link').evaluate(link => {
     const box = link.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2;
-    return { x, y, height: box.height, hit: document.elementFromPoint(x,y)?.closest('a') === link };
+    return { x, y, touch: [-12,0,12].every(offset => document.elementFromPoint(x,y+offset)?.closest('a') === link) };
   });
-  assert.ok(point.hit && point.height >= 24, 'The on-body Github Repo link must receive the touch.');
+  assert.ok(point.touch, 'The on-body Github Repo link must receive touches across at least 24px.');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point.x, y: point.y }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   let opened = false;
