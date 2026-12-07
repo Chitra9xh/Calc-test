@@ -5,7 +5,6 @@ const status = document.querySelector('#offline-status');
 const bundledApp = location.origin === 'https://appassets.androidplatform.net';
 if (bundledApp) {
   document.querySelector('#history-export').hidden = true;
-  document.querySelector('.hw-caption').hidden = true;
   const panel = document.querySelector('#hardware-view');
   const shell = panel.querySelector('.hardware-shell');
   panel.style.marginInline = 'auto';
@@ -16,7 +15,7 @@ if (bundledApp) {
     if (panel.hidden) return;
     const height = shell.offsetHeight;
     const padding = panel.offsetHeight - height;
-    const scale = Math.min(1,(innerHeight - document.querySelector('.site-header').offsetHeight - document.querySelector('.site-footer').offsetHeight - padding - 8) / height);
+    const scale = Math.min(1,(innerHeight - document.querySelector('.site-header').offsetHeight - padding - 8) / height);
     const smallestKey = Math.min(...Array.from(panel.querySelectorAll('button'),key => Math.min(key.offsetWidth,key.offsetHeight)));
     // Ponytail: 24px target floor; shorter windows scroll until a compact keypad is needed.
     if (scale < 1 && scale * smallestKey >= 24) {
