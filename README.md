@@ -1,6 +1,6 @@
 # 100MS Scientific Calculator
 
-[![Download Android app](android/download.svg)](https://github.com/Chitra9xh/Calc-test/releases/latest/download/100MS.apk)
+[![Download Android app](android/download.svg)](https://github.com/Chitra9xh/Calc-test/releases/latest/download/100MS.apk) [![Open website](android/website.svg)](https://chitra9xh.github.io/Calc-test/)
 
 Android 8.0+ with an updated Android System WebView. Download the APK, open it, and follow Android's installation prompt. The calculator works offline from its first launch. New APK releases must use the same signing key and a higher version code so they can update the installed app.
 
@@ -8,7 +8,7 @@ The Android app fits the 100MS display and keys together in portrait when touch 
 
 Calculator state is saved locally and restored when the app reopens. Android WebView writes storage asynchronously, so a crash or immediate force-stop can lose the most recent changes.
 
-**[Open the website](https://chitra9xh.github.io/Calc-test/)** · [Deployment status](https://github.com/Chitra9xh/Calc-test/actions)
+[Deployment status](https://github.com/Chitra9xh/Calc-test/actions)
 
 An independent scientific calculator inspired by the fx-100MS, with a physical-style 100MS view, an editable workspace, keyboard support, responsive light/dark layouts, and calculations performed entirely in your browser. This is not an official Casio product. Battery, case, dimensions, and warranty specifications do not apply to the website.
 
