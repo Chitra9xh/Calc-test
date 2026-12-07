@@ -459,6 +459,21 @@ try {
   const phonePage = await phone.newPage(); phonePage.on('pageerror',error => errors.push(error.message));
   await phonePage.goto(`http://127.0.0.1:${port}`,{waitUntil:'networkidle'});
   assert.ok(await phonePage.locator('#hardware-view').isVisible(), 'Fresh phones start in hardware view.');
+  assert.equal((await phonePage.locator('.hw-maker').textContent()).trim(), 'Chitra9xh');
+  assert.equal((await phonePage.locator('.hw-edition').textContent()).trim(), '2nd edition');
+  assert.ok(!(await phonePage.locator('.site-footer').textContent()).includes('Chitra9xh'), 'Maker credit must not appear in the footer.');
+  assert.ok(await phonePage.evaluate(() => {
+    const shell = document.querySelector('.hardware-shell').getBoundingClientRect();
+    const brand = document.querySelector('.hw-brand-mark strong').getBoundingClientRect();
+    const maker = document.querySelector('.hw-maker').getBoundingClientRect();
+    const model = document.querySelector('.hw-model-mark > span').getBoundingClientRect();
+    const edition = document.querySelector('.hw-edition').getBoundingClientRect();
+    return maker.top >= brand.bottom && edition.top >= model.bottom &&
+      maker.left >= shell.left && maker.right <= shell.right &&
+      edition.left >= shell.left && edition.right <= shell.right &&
+      maker.right < edition.left;
+  }), 'Maker and edition engravings must occupy separate areas on the shell.');
+  check('Brand engraving inside left and right header areas, absent below calculator');
   assert.ok(await phonePage.locator('#hw-expression').evaluate(element => element.readOnly));
   await hardwareKeys(phonePage,'7','mul','8','equals'); assert.equal(await hardwareResult(phonePage),'56');
   assert.ok(await phonePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

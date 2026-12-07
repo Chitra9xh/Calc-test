@@ -39,6 +39,19 @@ try {
   await launch();
   assert.equal(new URL(page.url()).origin, 'https://appassets.androidplatform.net');
   assert.ok(await page.locator('#hardware-view').isVisible());
+  assert.ok(await page.evaluate(() => {
+    const shell = document.querySelector('.hardware-shell').getBoundingClientRect();
+    const brand = document.querySelector('.hw-brand-mark strong').getBoundingClientRect();
+    const maker = document.querySelector('.hw-maker').getBoundingClientRect();
+    const model = document.querySelector('.hw-model-mark > span').getBoundingClientRect();
+    const edition = document.querySelector('.hw-edition').getBoundingClientRect();
+    return document.querySelector('.hw-maker').textContent.trim() === 'Chitra9xh' &&
+      maker.top >= brand.bottom && edition.top >= model.bottom &&
+      maker.left >= shell.left && maker.right <= shell.right &&
+      edition.left >= shell.left && edition.right <= shell.right &&
+      maker.right < edition.left &&
+      !document.querySelector('.site-footer').textContent.includes('Chitra9xh');
+  }), 'Creator must be engraved beneath CASIO on Android, not in the footer.');
   assert.ok(await page.locator('#install-open').isHidden());
   assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
   const keys = async (...names) => { for (const name of names) {
