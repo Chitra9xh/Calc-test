@@ -44,14 +44,17 @@ try {
     const brand = document.querySelector('.hw-brand-mark strong').getBoundingClientRect();
     const maker = document.querySelector('.hw-maker').getBoundingClientRect();
     const model = document.querySelector('.hw-model-mark > span').getBoundingClientRect();
-    const edition = document.querySelector('.hw-edition').getBoundingClientRect();
+    const link = document.querySelector('.hw-repo-link');
+    const repo = link.getBoundingClientRect();
     return document.querySelector('.hw-maker').textContent.trim() === 'Chitra9xh' &&
-      maker.top >= brand.bottom && edition.top >= model.bottom &&
+      link.textContent.trim() === 'Github Repo' &&
+      link.getAttribute('href') === 'https://github.com/Chitra9xh/Calc-test' &&
+      maker.top >= brand.bottom && repo.top >= model.bottom &&
       maker.left >= shell.left && maker.right <= shell.right &&
-      edition.left >= shell.left && edition.right <= shell.right &&
-      maker.right < edition.left &&
-      !document.querySelector('.site-footer').textContent.includes('Chitra9xh');
-  }), 'Creator must be engraved beneath CASIO on Android, not in the footer.');
+      repo.left >= shell.left && repo.right <= shell.right &&
+      repo.height >= 24 && maker.right < repo.left &&
+      !document.querySelector('.site-footer, .hw-caption, .hw-series, .hw-edition');
+  }), 'Maker and Github Repo must sit on the Android calculator, with no footer.');
   assert.ok(await page.locator('#install-open').isHidden());
   assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
   const keys = async (...names) => { for (const name of names) {
@@ -66,7 +69,7 @@ try {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } };
   const result = async () => (await page.locator('#hw-result .sr-only').textContent()).trim();
-  const faceFits = () => ['#hw-expression', '[data-hw-key="equals"]', '#view-toggle', '.site-footer a'].every(selector => {
+  const faceFits = () => ['#hw-expression', '[data-hw-key="equals"]', '#view-toggle', '.hw-repo-link'].every(selector => {
     const { top, bottom, height } = document.querySelector(selector).getBoundingClientRect();
     return height > 0 && top >= 0 && bottom <= innerHeight + 1;
   });
@@ -111,11 +114,11 @@ try {
   assert.match(browser, /^[\w.]+\/[\w.$]+$/);
   const browserPackage = browser.split('/')[0];
   await device.shell('am force-stop ' + browserPackage);
-  const point = await page.locator('.site-footer a').evaluate(link => {
+  const point = await page.locator('.hw-repo-link').evaluate(link => {
     const box = link.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2;
     return { x, y, height: box.height, hit: document.elementFromPoint(x,y)?.closest('a') === link };
   });
-  assert.ok(point.hit && point.height >= 24, 'The unscaled repository link must receive the touch.');
+  assert.ok(point.hit && point.height >= 24, 'The on-body Github Repo link must receive the touch.');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point.x, y: point.y }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   let opened = false;
@@ -124,13 +127,13 @@ try {
     opened = activity.some(line => line.includes('act=android.intent.action.VIEW') && line.includes('android.intent.category.BROWSABLE') && line.includes('dat=' + repository + ' ') && line.includes('cmp=' + browserPackage + '/')) && activity.some(line => /\b(?:topResumedActivity|mResumedActivity)\b/.test(line) && line.includes(browserPackage + '/'));
     if (!opened) await new Promise(resolve => setTimeout(resolve, 500));
   }
-  assert.ok(opened, 'A real footer tap must open the exact repository URL in the external browser.');
+  assert.ok(opened, 'A real on-body link tap must open the exact repository URL in the external browser.');
   assert.equal(page.url(), 'https://appassets.androidplatform.net/assets/index.html');
   await device.shell('am start -n ' + pkg + '/.MainActivity');
   await page.waitForFunction(faceFits);
   assert.equal(await result(), previousResult);
   assert.deepEqual(errors, []);
-  console.log('✓ Android bundled offline launch, nCr/nPr, memory after restart, both views, footer browser handoff, and blocked external/unbundled resources.');
+  console.log('✓ Android bundled offline launch, nCr/nPr, memory after restart, both views, on-body link handoff, and blocked external/unbundled resources.');
 } finally {
   await device.shell('am force-stop ' + pkg).catch(() => {});
   await device.close();

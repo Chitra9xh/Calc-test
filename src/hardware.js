@@ -71,7 +71,12 @@ export function initHardware(api) {
     matrix.replaceChildren(ink,marker); matrix.classList.toggle('hw-editing',editing);
   }
 
+  let lastDigits;
   function digits(text) {
+    // A pressed key often changes only the formula: keep the unchanged segmented result.
+    const signature = text + '\0' + state.decimalComma;
+    if (lastDigits === signature) return;
+    lastDigits = signature;
     output.replaceChildren();
     const spoken = document.createElement('span'); spoken.className = 'sr-only'; spoken.textContent = text; output.append(spoken);
     output.setAttribute('aria-label',text);
@@ -157,8 +162,9 @@ export function initHardware(api) {
     if (countSteps(next) > 79) throw new Error('79 steps maximum.');
     entry = next; cursor += text.length; label = ''; component = false; complexOverride=null; error = ''; historyIndex = -1;
     calcRepeat = null; api.clearFlow();
-    if (mode==='BASE') { baseSource=''; $('#base-input').value=entry; } else { expression.value = entry; api.markEdited(); }
-    api.persist();
+    // markEdited() already persists COMP/CMPLX input; don't synchronously save twice per key.
+    if (mode==='BASE') { baseSource=''; $('#base-input').value=entry; api.persist(); }
+    else { expression.value = entry; api.markEdited(); }
   }
   function loadEntry(text) { entry = text; cursor = text.length; evaluated = false; label = ''; error = ''; }
 
