@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="184" height="48" viewBox="0 0 184 48" role="img" aria-label="Open website">
+  <rect x="1" y="1" width="182" height="46" rx="8" fill="#f5f5ef" stroke="#214d3e" stroke-width="2"/>
+  <path d="M16 14h23v20H16zM16 20h23m-19-3h1m3 0h1" fill="none" stroke="#214d3e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="49" y="29" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#214d3e">Open website</text>
+</svg>
